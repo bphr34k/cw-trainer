@@ -4,9 +4,12 @@ const ST=c=>{const s=S.cstat[c]||(S.cstat[c]={n:0,ok:0});if(s.r===undefined)s.r=
 const hitR=(c,ok,typed)=>{if(!MORSE[c])return;const s=ST(c);s.n++;if(ok)s.ok++;s.r=.8*s.r+(ok?0:1);
   if(!ok&&typed&&MORSE[typed]&&typed!==c){const m=S.conf[c]||(S.conf[c]={});m[typed]=(m[typed]||0)+1}};
 const hitS=(c,ok)=>{if(!MORSE[c])return;const s=ST(c);s.s=.8*s.s+(ok?0:1)};
+/* spacing: was the gap before this character (sent) a proper 3-unit character space? */
+const hitG=(c,ok)=>{if(!MORSE[c]||c==='^')return;const s=ST(c);s.g=.8*(s.g||0)+(ok?0:1)};
 /* weak = decaying miss count; one isolated slip peaks at 1.0, so 1.2 needs two misses in recent attempts */
 const WEAK_MIN=1.2;
-const weak=c=>{const s=S.cstat[c];if(!s)return 0;const k=Math.max(s.r||0,s.s||0);return k>=WEAK_MIN?k:0};
+const wkind=c=>{const s=S.cstat[c]||{};return [['copy',s.r||0],['send',s.s||0],['spacing',s.g||0]].sort((x,y)=>y[1]-x[1])[0][0]};
+const weak=c=>{const s=S.cstat[c];if(!s)return 0;const k=Math.max(s.r||0,s.s||0,s.g||0);return k>=WEAK_MIN?k:0};
 const partners=c=>Object.entries(S.conf[c]||{}).filter(x=>x[1]>=2).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);
 /* edit-distance alignment: one entry per sent char -> [sent, typed|null]; dropped/extra chars don't shift the rest */
 const align=(a,b)=>{const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>Array.from({length:n+1},(_,j)=>i?(j?0:i):j));

@@ -9,8 +9,9 @@ A browser-based Morse code (CW) trainer: Koch-style lessons with mastery gating,
 - **Lessons**: eight sessions following K5LN's Koch-method manual. Pass the character test and word assessment to unlock the next session.
 - **Daily warm-ups**: CW Academy "Everyday Send Code" (WR7Q) numbers, warm-up, exercise and drill lines, sent and graded.
 - **Send / decoder**: built-in iambic A/B keyer, straight-key and external-keyer modes, live decode, and spacing/timing grading with a keying timeline.
-- **Weak spots**: per-character copy and send error tracking that weights every drill. A character needs repeated misses to be flagged, and a mix-up pair needs to repeat.
-- **Practice**: words, phrases, Koch groups, call signs, numbers and QSO exchanges.
+- **Weak spots**: per-character copy, send and spacing tracking that weights every drill. A character needs repeated misses (or repeatedly bad spacing before it) to be flagged, and a mix-up pair needs to repeat.
+- **Timing history**: every graded send is logged; the Send tab shows the trend of timing score and character spacing.
+- **Practice**: words, phrases, Koch groups, call signs, numbers, plus generated ragchews and CWT, SST, POTA and Field Day exchanges, with optional realistic missends (error, HH, resend).
 - **Call Sign Sprint**: RufzXP-style adaptive-speed call sign copy.
 - **Next steps**: pointers to LCWO, RufzXP, Morse Runner CE and Morse Walker.
 - **Timing lab**: reads Pico keyer timestamps over Web Serial. It shows true element and paddle-contact timing and how much delay USB and the browser add.
@@ -51,6 +52,7 @@ js/keyer.js         iambic/straight/external keyer, key mapping, key log
 js/report.js        timing score, spacing report, keying timeline
 js/stats.js         copy/send error tracking, weak spots, mix-up alignment
 js/drills.js        drill engines: groupCopy, charCopy, itemCopy, sendSess
+js/qso.js           QSO and contest exchange generator, missends, call signs
 js/views/*.js       one file per tab
 js/app.js           nav and routing (load last)
 firmware/pico/      CircuitPython firmware for the Pico keyer (not part of the web deploy)
@@ -64,8 +66,8 @@ Plain classic scripts that share one global scope, loaded in order. See [CONTRIB
 2. ~~Source control and GitHub Pages~~ (v0.1.0)
 3. ~~Modular layout plus contributor guide~~ (v0.2.0)
 4. ~~Web Serial debug port: timestamped paddle events from the Pico~~ (v0.3.0)
-5. Timing history, with spacing errors feeding the weak spots
-6. Pattern-based QSO generator (ragchew and contest exchanges) with realistic missends and corrections
+5. ~~Timing history, with spacing errors feeding the weak spots~~ (v0.4.0)
+6. ~~Pattern-based QSO generator with realistic missends~~ (v0.4.0)
 
 ## Credits
 

@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.4.0 (2026-12-10)
+
+### Timing history and spacing weak spots
+- Every graded send (warm-ups, lesson sending, free sending) with at least 5 character gaps is logged: timing score, average character and word gap, accuracy, and dah:dit ratio for straight key.
+- The Send tab shows a Timing history card with the last-10 average, the change vs the 10 sessions before, and trend charts for timing score and character gap.
+- Each send report shows how that session compares to the last 10.
+- Spacing feeds the weak spots: the gap before each sent character is checked (2.5 to 4.2 units is good). Characters with repeatedly bad spacing are flagged as "spacing" weak spots, using the same two-misses rule.
+- Import, export and reset include the timing history.
+
+### Generated QSOs and contest exchanges (`js/qso.js`)
+- Ragchews are built from common patterns: optional CQ, greeting by time of day, RST, QTH and name with optional repeats, optional rig/antenna/WX/age, sign-off variations.
+- Contest and activation exchanges: CWT (name + number or state), SST (name + state), POTA (5NN + state), Field Day (class + ARRL section), three QSOs per set.
+- Missends (off / occasional / frequent): the operator slips one character to a near neighbor (one element off), sends HH (8 dits) and resends the word. The copier is graded on the corrected text.
+- New error prosign `^` = HH (8 dits). The decoder still treats 6+ dits as erase.
+- `itemCopy` accepts `{play, ans}` items when what's sent differs from what should be copied.
+- The call sign generator moved from the Next steps view into `qso.js`.
+
 ## v0.3.0 (2026-12-10)
 
 ### Timing lab (new tab)

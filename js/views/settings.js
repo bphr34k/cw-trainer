@@ -3,8 +3,8 @@
 V.settings=()=>{const s=S.set;setTimeout(()=>{
   document.querySelectorAll('[data-s]').forEach(e=>e.onchange=()=>{const k=e.dataset.s;s[k]=e.type==='checkbox'?e.checked:(isNaN(+e.value)?e.value:+e.value);if(k==='kwpm'||k==='mode'){D.dit=1200/s.kwpm;D.dah=3*D.dit}save();kinfo();if(ac){master.gain.value=s.vol;side.frequency.value=s.tone}});
   $('#xc').onclick=()=>{$('#xt').value=JSON.stringify(S);$('#xt').select();navigator.clipboard?.writeText($('#xt').value).catch(()=>{});$('#xm').textContent='Progress copied (also shown in the box).'};
-  $('#xi').onclick=()=>{try{const o=JSON.parse($('#xt').value);S.set={...DEF.set,...o.set};S.prog=o.prog||{};S.cstat=o.cstat||{};S.conf=o.conf||{};S.rz=o.rz||S.rz;save();$('#xm').textContent='Imported.';kinfo()}catch(e){$('#xm').textContent='That is not valid progress JSON.'}};
-  $('#xr').onclick=()=>{$('#xr2').hidden=false};$('#xr2').onclick=()=>{S.prog={};S.cstat={};S.conf={};S.rz={best:0,peak:0,runs:[]};save();$('#xm').textContent='Progress reset.';$('#xr2').hidden=true};
+  $('#xi').onclick=()=>{try{const o=JSON.parse($('#xt').value);S.set={...DEF.set,...o.set};S.prog=o.prog||{};S.cstat=o.cstat||{};S.conf=o.conf||{};S.rz=o.rz||S.rz;S.th=o.th||S.th||[];save();$('#xm').textContent='Imported.';kinfo()}catch(e){$('#xm').textContent='That is not valid progress JSON.'}};
+  $('#xr').onclick=()=>{$('#xr2').hidden=false};$('#xr2').onclick=()=>{S.prog={};S.cstat={};S.conf={};S.rz={best:0,peak:0,runs:[]};S.th=[];save();$('#xm').textContent='Progress reset.';$('#xr2').hidden=true};
   $('#tp').onclick=()=>play('PARIS PARIS');
   if(ac){const b=(ac.baseLatency||0)*1000,o=(ac.outputLatency||0)*1000;$('#lat').textContent=`Audio latency: ${Math.round(b+o)} ms (engine ${Math.round(b)} + device ${Math.round(o)}).${b+o>40?' Above ~40 ms: check for Bluetooth/wireless output or Windows audio enhancements.':''}`}
   const lg=$('#klog'),lines=[];klog=t=>{lines.push(t);if(lines.length>200)lines.shift();lg.textContent=lines.join('\n');lg.scrollTop=lg.scrollHeight};cleanup.push(()=>{klog=null;learn=null});

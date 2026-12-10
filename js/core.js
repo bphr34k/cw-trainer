@@ -2,13 +2,13 @@
    Morse tables, text helpers, persisted state (S), and the tab registry. Load first. */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const MORSE={A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.','0':'-----','.':'.-.-.-',',':'--..--','?':'..--..','/':'-..-.','+':'.-.-.','=':'-...-','*':'...-.-','&':'.-...','~':'-...-.-','(':'-.--.'};
+const MORSE={A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.','0':'-----','.':'.-.-.-',',':'--..--','?':'..--..','/':'-..-.','+':'.-.-.','=':'-...-','*':'...-.-','&':'.-...','~':'-...-.-','(':'-.--.','^':'........'};
 const REV=Object.fromEntries(Object.entries(MORSE).map(([k,v])=>[v,k]));
-const PRO={'+':'AR','=':'BT','*':'SK','&':'AS','~':'BK','(':'KN'};
+const PRO={'+':'AR','=':'BT','*':'SK','&':'AS','~':'BK','(':'KN','^':'HH'};
 const IAMBIC='CYQKRFL.+*&(';
 const pretty=s=>[...s].map(c=>PRO[c]?`<span class="ps">${PRO[c]}</span>`:esc(c)).join('');
 const sounds=c=>{const p=MORSE[c]||'';return [...p].map((e,i)=>e==='-'?'dah':(i===p.length-1?'dit':'di')).join('')};
-const norm=s=>String(s).toUpperCase().replace(/<(AR|BT|SK|AS|BK|KN)>/g,(m,p)=>Object.keys(PRO).find(k=>PRO[k]===p)).replace(/\s+/g,' ').trim();
+const norm=s=>String(s).toUpperCase().replace(/<(AR|BT|SK|AS|BK|KN|HH)>/g,(m,p)=>Object.keys(PRO).find(k=>PRO[k]===p)).replace(/\s+/g,' ').trim();
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const lev=(a,b)=>{const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);for(let j=1;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]};
 

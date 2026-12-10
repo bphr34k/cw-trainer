@@ -38,19 +38,20 @@ function charCopy(box,{pool,fresh='',count,test,onDone}){
   $('#ccx').onclick=()=>{stopPlay();copyKey=null;c=null};replayFn=()=>{if(c&&!locked){rp++;play(c,{eff:S.set.wpm})}};$('#ccr').onclick=replayFn;
   go()}
 
+const itP=x=>x&&x.play||x,itA=x=>x&&x.ans||x; // item = text, or {play, ans} when what's sent differs from what to copy
 function itemCopy(box,{items,reps=1,test,onDone,o={},minutes=0}){
   let i=0,res=[],rp=0;const end0=minutes?performance.now()+minutes*60000:0;if(minutes)items=wlist(items,400)
   box.innerHTML=`<p class="mute">${test?'Assessment: each item is sent once. Type what you copied and press Enter.':`Each item plays ${reps}×. Type it and press Enter. Missed one? Let it go and catch the next.`}</p>
    <div class="row"><input type="text" id="ic" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1;min-width:200px" placeholder="Type here, Enter to submit">${rbtn('icr')}<button id="icx">Stop</button></div>
    <div class="bar" style="margin-top:10px"><i id="icb" style="width:0"></i></div><div id="icl" style="margin-top:10px"></div>`;
   const inp=$('#ic');
-  const go=()=>{if(i>=items.length||(end0&&performance.now()>=end0))return end();inp.value='';inp.focus();play(Array(reps).fill(items[i]).join(' '),o)};
-  inp.onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();stopPlay();const t=norm(items[i]),g=norm(inp.value);
+  const go=()=>{if(i>=items.length||(end0&&performance.now()>=end0))return end();inp.value='';inp.focus();play(Array(reps).fill(itP(items[i])).join(' '),o)};
+  inp.onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();stopPlay();const t=norm(itA(items[i])),g=norm(inp.value);
     const tw=t.split(' '),gw=g.split(' ').filter(Boolean);const sc=tw.length>1?Math.max(0,1-lev(tw,gw)/tw.length):(t===g?1:0);res.push(sc);{const a=t.replace(/ /g,''),b=g.replace(/ /g,'');for(const[x,y]of(sc===1?[...a].map(x=>[x,x]):align(a,b)))hitR(x,x===y,y)}save();
     $('#icl').insertAdjacentHTML('afterbegin',`<div class="mono" style="color:${sc===1?'var(--ok)':'var(--bad)'}">${sc===1?'✓':'✗'} ${pretty(t)}${sc===1?'':' — you: '+pretty(g||'(blank)')}</div>`);
     i++;$('#icb').style.width=(end0?Math.min(100,(1-(end0-performance.now())/(minutes*60000))*100):i/items.length*100)+'%';setTimeout(go,400)};
   const end=()=>{stopPlay();inp.disabled=true;const pct=Math.round((avg(res)||0)*100);box.insertAdjacentHTML('afterbegin',`<p class="msg ${test?(pct>=S.set.wordPass?'ok':'bad'):''}">Score ${pct}%${rp?` (${rp} replays)`:''}${test?(pct>=S.set.wordPass?' — passed':` — need ${S.set.wordPass}%`):''}</p>`);onDone&&onDone(pct)};
-  $('#icx').onclick=stopPlay;replayFn=()=>{if(i<items.length){rp++;play(Array(reps).fill(items[i]).join(' '),o);inp.focus()}};$('#icr').onclick=replayFn;spaceOk=()=>!(items[i]&&items[i].includes(' ')&&inp.value.trim());
+  $('#icx').onclick=stopPlay;replayFn=()=>{if(i<items.length){rp++;play(Array(reps).fill(itP(items[i])).join(' '),o);inp.focus()}};$('#icr').onclick=replayFn;spaceOk=()=>!(items[i]&&itA(items[i]).includes(' ')&&inp.value.trim());
   go()}
 
 function sendSess(box,{groups,strict=true,mimic=false,o={},onDone}){

@@ -1,13 +1,7 @@
 /* CW Trainer: view: next steps
    Call Sign Sprint (RufzXP-style) and outside resources. */
 /* ---------- call sign sprint (RufzXP-style) ---------- */
-const PFX_US='K W N AA AB AC AD AE AF AG AI AJ AK KA KB KC KD KE KF KG KI KJ KK KM KN KO KQ KW WA WB WD WQ'.split(' ');
-const PFX_DX='G M 2E DL DK DJ F EA I IK IZ ON PA OH SM LA OZ SP OK OM HA YO LZ 9A S5 OE HB9 EI GM GW CT UA RA UR JA JH JR VE VA VK ZL ZS PY LU CE XE KP4 KH6 KL7 4X SV TA'.split(' ');
-const ltrs=n=>Array.from({length:n},()=>String.fromCharCode(65+Math.random()*26|0)).join('');
-function rcall(){let c;
-  if(Math.random()<.55){const p=rnd(PFX_US);c=p+(Math.random()*10|0)+ltrs(p.length===1?2+(Math.random()*2|0):1+(Math.random()*3|0))}
-  else{const p=rnd(PFX_DX);c=p+(p.length===3&&/\d$/.test(p)?'':(Math.random()*10|0))+ltrs(2+(Math.random()*2|0))}
-  const r=Math.random();if(r<.05)c+='/P';else if(r<.08)c+='/M';else if(r<.11)c+='/'+(Math.random()*10|0);return c}
+/* rcall() lives in js/qso.js */
 const RZ=()=>S.rz||(S.rz={best:0,peak:0,runs:[]});
 function sprint(box,{n,start}){
   let i=0,w=start,c='',pts=0,ok=0,peak=0,rep=0,done=false;

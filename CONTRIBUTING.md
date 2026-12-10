@@ -25,10 +25,12 @@ The route is `#mytab`. When you leave a tab, `teardown()` stops audio, clears `D
 | Name | What it does |
 |---|---|
 | `play(text, {wpm, eff, onTok})` | Plays text as CW. Returns a promise that resolves `true` when playback finishes. |
-| `groupCopy / charCopy / itemCopy` | Copy drills, already scored and wired into the weak-spot stats. |
+| `groupCopy / charCopy / itemCopy` | Copy drills, already scored and wired into the weak-spot stats. `itemCopy` items can be text or `{play, ans}`. |
 | `sendSess(box, {groups, mimic, strict})` | Send drill using the paddle decoder, with a spacing report. |
 | `D.sink = c => {}` | Receives decoded characters (`' '` = word gap, `'\b'` = erase). |
-| `hitR(sent, ok, typed)` / `hitS(char, ok)` | Records a copy or send result for a character. |
+| `hitR(sent, ok, typed)` / `hitS(char, ok)` / `hitG(char, ok)` | Records a copy, send or spacing result for a character. |
+| `QSO.make(kind, missendRate)` | Generated exchanges (`qso`, `cwt`, `sst`, `pota`, `fd`) as `{play, ans}` items. Add a kind to `QSO.kinds` and `QC` in `qso.js`. |
+| `logTiming(st, acc)` / `historyCard()` | Timing history (`S.th`); `report()` logs automatically. |
 | `align(sent, typed)` | Lines up sent and typed text: `[[sent, typed or null], ...]`. |
 | `wpick(pool, fresh)` / `wlist(items, n)` | Random picks weighted toward weak characters. |
 | `S` / `save()` | Saved state in `localStorage`: `S.set` settings, `S.prog` lessons, `S.cstat` character stats. |
