@@ -29,13 +29,32 @@ Progress lives in the browser's `localStorage` (`cwtrainer.v1`). Use **Settings 
 
 ## Running locally
 
-It's a single static page with no build step. Open `index.html` in Chrome or Edge, or serve the folder with any static server.
+No build step. Open `index.html` in Chrome or Edge (it works from `file://`), or serve the folder with any static server.
+
+## Layout
+
+```
+index.html          page shell and script load order
+css/app.css         all styles
+js/core.js          Morse tables, helpers, saved state (S), tab registry (V, TABS, tab())
+js/data.js          lesson ladder and CWA warm-up text
+js/audio.js         tone generator: play(), stopPlay()
+js/decoder.js       marks to characters; spacing stats
+js/keyer.js         iambic/straight/external keyer, key mapping, key log
+js/report.js        timing score, spacing report, keying timeline
+js/stats.js         copy/send error tracking, weak spots, mix-up alignment
+js/drills.js        drill engines: groupCopy, charCopy, itemCopy, sendSess
+js/views/*.js       one file per tab
+js/app.js           nav and routing (load last)
+```
+
+Plain classic scripts that share one global scope, loaded in order. See [CONTRIBUTING.md](CONTRIBUTING.md) to add a tab or drill.
 
 ## Roadmap
 
 1. ~~Grading fixes~~ (v0.1.0)
 2. ~~Source control and GitHub Pages~~ (v0.1.0)
-3. Modular layout (audio, keyer, decoder, scoring, drills, views) plus a short contributor guide
+3. ~~Modular layout plus contributor guide~~ (v0.2.0)
 4. Web Serial debug port: timestamped paddle events from the Pico for ground-truth timing
 5. Timing history, with spacing errors feeding the weak spots
 6. Pattern-based QSO generator (ragchew and contest exchanges) with realistic missends and corrections

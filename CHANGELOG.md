@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0 (2026-12-10)
+
+### Structure
+- Split the single page into `css/app.css` and ordered scripts under `js/`: core, data, audio, decoder, keyer, report, stats, drills, one file per tab, and app.
+- Nav is now built from a tab registry (`tab(id,label,order)`), so a new tab is one file plus one script tag.
+- Added CONTRIBUTING.md (how to add a tab or drill, key globals, conventions).
+- No behavior changes.
+
 ## v0.1.0 (2026-12-10)
 
 First commit to source control. Earlier versions lived as a Claude artifact.
