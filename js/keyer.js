@@ -1,6 +1,8 @@
 /* CW Trainer: keyer
    Iambic A/B keyer, straight/external pass-through, keyboard paddle mapping and key log. */
 /* ---------- keyer ---------- */
+/* KHOOK: plugins can observe raw key events: f(event, isDown). Used by the Timing lab. */
+const KHOOK=[];
 const K={dit:false,dah:false,busy:false,cur:null,latch:false,sq:false,t0:0};
 const at=t=>ac.currentTime+Math.max(0,(t-performance.now())/1000);
 function tone(on,t){A();if(!S.set.sidetone&&on)return;const x=at(t);sideG.gain.cancelScheduledValues(x);sideG.gain.setValueAtTime(on?0:1,x);sideG.gain.linearRampToValueAtTime(on?1:0,x+.005)}
@@ -32,11 +34,11 @@ const logk=(e,p)=>{if(!klog)return;const now=evT(e);let x='';
   klog(`${(now/1000).toFixed(3)}  ${e.type.padEnd(7)} code=${e.code||'(none)'} key=${JSON.stringify(e.key)}${e.repeat?' REPEAT':''} → ${p||'not mapped'}${x}`)};
 addEventListener('keydown',e=>{
   if(learn){e.preventDefault();S.set[learn+'Key']=e.code||e.key;save();const l=learn;learn=null;klog&&klog(`Learned ${l.toUpperCase()} = ${e.code||e.key}`);$('#lk')&&($('#lk').textContent=keyLbl());return}
-  const p=pmap(e.code||e.key);logk(e,p);
+  const p=pmap(e.code||e.key);logk(e,p);KHOOK.forEach(f=>f(e,true));
   if(p){e.preventDefault();const c=e.code||e.key;if(held[c])return;held[c]=1;if(gt[p]){clearTimeout(gt[p]);gt[p]=0;return}paddle(p,true,evT(e));return}
   if(replayFn&&(e.key==='\\'||(e.code==='Space'&&!e.ctrlKey&&!e.altKey&&(!spaceOk||spaceOk(e))))){e.preventDefault();replayFn();return}
   if(copyKey&&!e.ctrlKey&&!e.metaKey&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&e.key.length===1){const c=e.key.toUpperCase();if(MORSE[c]){e.preventDefault();copyKey(c)}}},true);
-addEventListener('keyup',e=>{const p=pmap(e.code||e.key);logk(e,p);if(!p)return;e.preventDefault();held[e.code||e.key]=0;
+addEventListener('keyup',e=>{const p=pmap(e.code||e.key);logk(e,p);KHOOK.forEach(f=>f(e,false));if(!p)return;e.preventDefault();held[e.code||e.key]=0;
   const ts=evT(e);if(S.set.grace>0&&!ext()){clearTimeout(gt[p]);gt[p]=setTimeout(()=>{gt[p]=0;paddle(p,false,ts)},S.set.grace)}else paddle(p,false,ts)},true);
 const keyLbl=()=>`DIT: ${S.set.ditKey||'[ or Left Ctrl'} · DAH: ${S.set.dahKey||'] or Right Ctrl'}`;
 const focusInd=()=>{const f=document.hasFocus();const e=$('#ledTx');e&&e.parentElement.classList.toggle('nofocus',!f)};

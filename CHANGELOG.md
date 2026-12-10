@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.3.0 (2026-12-10)
+
+### Timing lab (new tab)
+- Connects to the Pico over Web Serial and pairs each Pico-timestamped keyed edge with the browser's keyboard event.
+- Two views: **Keyed elements** (what USB and the browser do to the Pico's timing) and **Paddle contacts** (the operator's hand timing).
+- Shows edges matched, median / 95th percentile / worst added delay (jitter), and the error in contact length between browser and Pico, plus a per-contact table and CSV export.
+- `KHOOK` in keyer.js lets plugins observe raw key events.
+
+### Firmware v3 (`firmware/pico`, now in source control)
+- Built on the v2 keyer (the Pico is the keyer, local sidetone, keyed output as one held key). Keying behavior is unchanged.
+- Adds a serial timing port: keyed element edges (`K`) and dit/dah paddle contact edges (`D`/`A`), each with the Pico's microsecond timestamp, plus a hello line with output mode, keyer mode and WPM.
+- `boot.py` enables the USB data port alongside the normal drive and console. Nothing is locked down.
+
+### Repo
+- `.gitattributes` normalizes line endings to LF.
+- README: deploy notes (what to serve; Web Serial needs https/localhost).
+
 ## v0.2.0 (2026-12-10)
 
 ### Structure

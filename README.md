@@ -13,6 +13,7 @@ A browser-based Morse code (CW) trainer: Koch-style lessons with mastery gating,
 - **Practice**: words, phrases, Koch groups, call signs, numbers and QSO exchanges.
 - **Call Sign Sprint**: RufzXP-style adaptive-speed call sign copy.
 - **Next steps**: pointers to LCWO, RufzXP, Morse Runner CE and Morse Walker.
+- **Timing lab**: reads Pico keyer timestamps over Web Serial. It shows true element and paddle-contact timing and how much delay USB and the browser add.
 
 ## Keyer input
 
@@ -22,6 +23,12 @@ A browser-based Morse code (CW) trainer: Koch-style lessons with mastery gating,
 | Vail-style | Left Ctrl | Right Ctrl |
 
 Custom keys can be learned under **Settings → Key test & mapping**. Use **External keyer** mode for a Pico or other hardware keyer that forms the elements itself. Use **Straight key** for a hand key; only Straight key mode grades the dah:dit ratio.
+
+## Deploying
+
+Only `index.html`, `css/` and `js/` are served. The docs, `firmware/` and the git files stay out of the web folder.
+
+The Timing lab needs Web Serial, which only works in a secure context: `https://` (e.g. GitHub Pages), `localhost`, or a local file. On a plain `http://` LAN server, every tab works except the Timing lab's Connect button.
 
 ## Data
 
@@ -46,6 +53,7 @@ js/stats.js         copy/send error tracking, weak spots, mix-up alignment
 js/drills.js        drill engines: groupCopy, charCopy, itemCopy, sendSess
 js/views/*.js       one file per tab
 js/app.js           nav and routing (load last)
+firmware/pico/      CircuitPython firmware for the Pico keyer (not part of the web deploy)
 ```
 
 Plain classic scripts that share one global scope, loaded in order. See [CONTRIBUTING.md](CONTRIBUTING.md) to add a tab or drill.
@@ -55,7 +63,7 @@ Plain classic scripts that share one global scope, loaded in order. See [CONTRIB
 1. ~~Grading fixes~~ (v0.1.0)
 2. ~~Source control and GitHub Pages~~ (v0.1.0)
 3. ~~Modular layout plus contributor guide~~ (v0.2.0)
-4. Web Serial debug port: timestamped paddle events from the Pico for ground-truth timing
+4. ~~Web Serial debug port: timestamped paddle events from the Pico~~ (v0.3.0)
 5. Timing history, with spacing errors feeding the weak spots
 6. Pattern-based QSO generator (ragchew and contest exchanges) with realistic missends and corrections
 
