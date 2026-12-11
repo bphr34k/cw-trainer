@@ -90,4 +90,7 @@ V.timing=()=>{setTimeout(()=>{$('#serGo').onclick=()=>SER.port?serClose():serCon
    <p class="msg" id="serMsg"></p><div id="serStats"></div></div>
   <div class="card"><h3>Setup</h3><p style="margin:0">1. Copy the current firmware <span class="mono">code.py</span> and <span class="mono">boot.py</span> (<span class="mono">firmware/pico</span> in the repo) to the Pico, then unplug and replug it. 2. In Settings, set the keyer to <b>External keyer</b>. 3. In Chrome or Edge, click <b>Connect Pico</b> and pick the Pico's <i>second</i> serial port (the data port; the first is the REPL console). 4. Click this page and send. <b>Keyed elements</b> shows what USB and the browser do to the Pico's timing; <b>Paddle contacts</b> shows your hand timing.</p>
    <p class="mute" style="font-size:14px;margin:8px 0 0">"Added delay" is measured against the fastest edge seen, so it shows variation (jitter), not the fixed USB delay. That variation is what distorts element and spacing timing.</p></div>`};
-tab('timing','Timing lab',80);
+/* Web Serial only works in Chrome/Edge on desktop, from https:// or a local file, and not inside frames that block it
+   (the claude.ai preview). Elsewhere (iPhone, Safari, Firefox, plain-http servers like the NAS) the tab is hidden. */
+const SERIAL_OK=('serial' in navigator)&&window.isSecureContext&&!(document.featurePolicy&&!document.featurePolicy.allowsFeature('serial'));
+if(SERIAL_OK)tab('timing','Timing lab',80);
