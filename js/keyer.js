@@ -46,4 +46,4 @@ const keyLbl=()=>`DIT: ${S.set.ditKey||'[ or Left Ctrl'} · DAH: ${S.set.dahKey|
 const focusInd=()=>{const f=document.hasFocus();const e=$('#ledTx');e&&e.parentElement.classList.toggle('nofocus',!f)};
 addEventListener('focus',focusInd);setInterval(focusInd,1000);
 addEventListener('blur',()=>{for(const k in held)held[k]=0;for(const p of['dit','dah']){clearTimeout(gt[p]);gt[p]=0}paddle('dit',false);paddle('dah',false);focusInd()});
-const kinfo=()=>$('#kinfo').textContent=`${{S:'Straight key',K:'External keyer'}[S.set.mode]||'Iambic '+S.set.mode} · ${S.set.kwpm} wpm${KSRC.pico?' · Pico timing':''}`;
+const kinfo=()=>$('#kinfo').textContent=`${{S:'Straight key',K:'External keyer'}[S.set.mode]||'Iambic '+S.set.mode} · ${KSRC.pico&&KSRC.wpm?KSRC.wpm:S.set.kwpm} wpm${KSRC.pico?' · Pico timing':''}`;
