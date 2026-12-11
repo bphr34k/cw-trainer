@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.7.0 (2026-12-10)
+
+### Firmware v5 (timing accuracy; keying behavior and settings unchanged)
+- Based on v4 measurements at 25 wpm: elements ran a steady 1-2 ms long (worst 3.8 ms), with 30-130 loop passes a minute over 2 ms.
+- Elements and spaces end on microsecond deadlines measured from their start; continuous sending chains from the previous deadline so errors can't accumulate. On a simulated Pico, dits and dahs land at 48.0 / 144.0 ms at 25 wpm, squeezes included.
+- Garbage collection runs in quiet time (about 1 unit after the key goes quiet, and every 2 s idle). Its duration is reported, not counted as a loop pause.
+- The once-a-second loop report is held until the keyer is between elements; one clock read per loop pass; hello re-sent whenever the data port opens.
+
+### Page
+- Timing lab: sets DTR on connect (CircuitPython only writes to the data port while DTR is set); shows lines received and the last raw line; warns if the REPL console port was picked.
+- Shows the last memory-cleanup time from firmware v5; header shows the Pico's WPM while grading from Pico timing; clears the waiting message once data arrives.
+
 ## v0.6.0 (2026-12-10)
 
 ### Sending readiness (lesson grid)

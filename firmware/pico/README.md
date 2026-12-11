@@ -35,17 +35,24 @@ When the trainer's **Timing lab** has the data port open, firmware v3 reports, w
 ```
 H CWT fw=4 out=keyed mode=iambic_b wpm=25         hello, sent when the port opens
 E <seq> <pico_us> <K|D|A> <1|0>                   1 = on/closed, 0 = off/open
-L <max_gap_us> <passes_over_2ms> <wpm>            loop report, once a second (v4)
+L <max_gap_us> <passes_over_2ms> <wpm> <gc_us>   loop report, once a second (v4; gc_us added in v5)
 ```
 
 Keying is unchanged. Serial writes have a 10 ms timeout, so a stalled host can't hold up the keyer.
 
 The loop report (v4) shows whether CircuitPython itself stalls: garbage collection or a slow USB write pauses the loop, and an edge during a pause gets a late timestamp that looks like operator timing. The Timing lab shows the longest pause and how many passes ran over 2 ms. In iambic mode it also compares each keyed element to its ideal length at the current speed. The Pico forms those elements, so any error there comes from the firmware.
 
-If pauses show up, the planned fixes in order are: run `gc.collect()` while the keyer is idle between characters, reuse a preallocated buffer for serial lines, and only then move edge timestamping to interrupts (C or MicroPython).
+v4 measurements at 25 wpm showed elements running a steady 1-2 ms long (worst 3.8 ms) and about 30-130 loop passes a minute over 2 ms. v5 addresses this:
+
+- **Microsecond deadlines:** each element and space ends on an absolute deadline measured from its start, and back-to-back elements chain from the previous deadline, so timing errors can't accumulate.
+- **Quiet-time garbage collection:** `gc.collect()` runs about one unit after the key goes quiet (inside the character gap) and every 2 s while idle, so automatic collection rarely lands inside an element. Its duration is reported and not counted as a loop pause. A paddle press that arrives during a collection is seen up to that many ms late, but only at the start of a character, never inside one.
+- **Reports never interrupt timing:** the once-a-second loop report waits until the keyer is between elements.
+
+If stalls still show up after v5, the next steps are a preallocated buffer for serial lines and then interrupt-timestamped edges (C or MicroPython).
 
 ## Versions
 
+- **v5**: microsecond element deadlines (chained), quiet-time garbage collection, loop report deferred while keying, hello re-sent on every port open, GC time in the loop report. Keying and settings unchanged.
 - **v4**: once-a-second loop-time report (longest pause, passes over 2 ms, current WPM). Keying unchanged.
 - **v3**: serial timing port (keyed and paddle edges, µs timestamps); `boot.py` enables the data port without locking anything down.
 - **v2**: the Pico is the keyer (iambic A/B or straight), local sidetone on GP22, keyed output as one held key (Left Ctrl), optional speed pot.

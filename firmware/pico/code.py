@@ -1,4 +1,4 @@
-# WCARC / K5NCO - Pico CW keyer with local sidetone  (v4)
+# WCARC / K5NCO - Pico CW keyer with local sidetone  (v5)
 # Board: Raspberry Pi Pico / Pico H / RP2040 Pico-compatible, CircuitPython 10.x
 # Needs: /lib/adafruit_hid  (Adafruit CircuitPython 10.x library bundle)
 #
@@ -15,6 +15,13 @@
 #     the USB data port, every keyed element edge and every paddle contact edge is
 #     reported with the Pico's own microsecond timestamp. Keying is unchanged.
 #
+# What changed from v4 (timing accuracy; keying behavior and settings unchanged):
+#   - Element and space lengths run against microsecond deadlines, chained off the
+#     previous deadline, instead of millisecond waits (removes the steady 1-2 ms overrun)
+#   - Garbage collection runs in quiet time (about 1 unit after the key goes quiet, and
+#     every 2 s idle) so it rarely lands inside an element; its duration is reported
+#   - One clock read per loop pass (fewer allocations); hello re-sent whenever the port opens
+#
 # What changed from v3:
 #   - Loop-time report: once a second the Pico sends its longest pause between loop
 #     passes and how many passes took over 2 ms. CircuitPython garbage collection or
@@ -22,7 +29,7 @@
 #
 # Serial protocol (data port, one line per message, \n terminated):
 #   H CWT fw=4 out=<keyed|paddles|none> mode=<keyer mode> wpm=<n>   hello on port open
-#   L <max_gap_us> <passes_over_2ms> <wpm>                         loop report, every second
+#   L <max_gap_us> <passes_over_2ms> <wpm> <last_gc_us>            loop report, every second
 #   E <seq> <pico_us> <ch> <1|0>
 #       ch: K = keyed output (tone/HID key), D = dit paddle, A = dah paddle
 #       1 = on/closed, 0 = off/open
@@ -35,6 +42,7 @@
 #   Speed pot (optional, 10k): ends to pin 36 (3V3) and pin 33 (AGND),
 #                              wiper to pin 31 (GP26/A0)
 
+import gc
 import time
 import board
 import digitalio
@@ -71,7 +79,7 @@ DEBOUNCE_MS = 5           # straight-key / paddles modes
 # ========================================================
 
 DIT, DAH = 1, 2
-FW = "4"
+FW = "5"
 
 
 # ---------------- hardware ----------------
@@ -112,12 +120,19 @@ def dah_pressed():
     return not ring.value
 
 
-def now_ms():
-    return time.monotonic_ns() // 1_000_000
-
-
 def now_us():
     return time.monotonic_ns() // 1000
+
+
+def current_wpm():
+    if speed_pot is None:
+        return WPM
+    frac = speed_pot.value / 65535
+    return int(WPM_MIN + frac * (WPM_MAX - WPM_MIN) + 0.5)
+
+
+def unit_us():
+    return 1_200_000 // current_wpm()
 
 
 # ---------------- serial timing port ----------------
@@ -131,19 +146,8 @@ loop_last = 0   # time of the previous loop pass (us)
 loop_max = 0    # longest gap between passes in this 1 s window (us)
 loop_slow = 0   # passes over 2 ms in this window
 loop_win = 0    # start of the window (us)
-
-
-def report(ch, on, t_us):
-    global ser_seq, ser_open
-    if ser is None:
-        return
-    is_open = ser.connected
-    if is_open and not ser_open:
-        out("H CWT fw=%s out=%s mode=%s wpm=%d" % (FW, OUTPUT, KEYER_MODE, current_wpm()))
-    ser_open = is_open
-    ser_seq += 1
-    if is_open:
-        out("E %d %d %s %d" % (ser_seq, t_us, ch, 1 if on else 0))
+gc_us = 0       # how long the last quiet-time collection took (us)
+gc_last = 0     # when it ran (us)
 
 
 def out(line):
@@ -153,8 +157,28 @@ def out(line):
         pass
 
 
-def loop_tick(t):
-    """Track the longest pause between loop passes; report it once a second."""
+def ser_check():
+    """Send the hello whenever the host (newly) opens the data port."""
+    global ser_open
+    is_open = ser.connected
+    if is_open and not ser_open:
+        out("H CWT fw=%s out=%s mode=%s wpm=%d" % (FW, OUTPUT, KEYER_MODE, current_wpm()))
+    ser_open = is_open
+    return is_open
+
+
+def report(ch, on, t_us):
+    global ser_seq
+    if ser is None:
+        return
+    ser_seq += 1
+    if ser_check():
+        out("E %d %d %s %d" % (ser_seq, t_us, ch, 1 if on else 0))
+
+
+def loop_tick(t, busy=False):
+    """Track the longest pause between loop passes; report it once a second,
+    but never while an element or space is being timed (busy)."""
     global loop_last, loop_max, loop_slow, loop_win
     if loop_last:
         d = t - loop_last
@@ -163,21 +187,20 @@ def loop_tick(t):
         if d > 2000:
             loop_slow += 1
     loop_last = t
-    if t - loop_win >= 1_000_000:
-        if ser.connected:
-            out("L %d %d %d" % (loop_max, loop_slow, current_wpm()))
+    if not busy and t - loop_win >= 1_000_000:
+        if ser_check():
+            out("L %d %d %d %d" % (loop_max, loop_slow, current_wpm(), gc_us))
         loop_max = 0
         loop_slow = 0
         loop_win = t
         loop_last = now_us()  # don't count the report's own write
 
 
-def poll_paddles():
-    """Report debounced paddle contact edges (human timing). Cheap; call often."""
+def poll_paddles(t, busy=False):
+    """Report debounced paddle contact edges (human timing). Call once per loop pass."""
     if ser is None:
         return
-    t = now_us()
-    loop_tick(t)
+    loop_tick(t, busy)
     for el, closed, ch in ((DIT, dit_pressed(), "D"), (DAH, dah_pressed(), "A")):
         st = pad[el]
         if closed != st[0] and t - st[1] >= DEBOUNCE_MS * 1000:
@@ -185,11 +208,24 @@ def poll_paddles():
             report(ch, closed, t)
 
 
-def current_wpm():
-    if speed_pot is None:
-        return WPM
-    frac = speed_pot.value / 65535
-    return int(WPM_MIN + frac * (WPM_MAX - WPM_MIN) + 0.5)
+def collect():
+    """Garbage-collect now (quiet time only) and don't count it as a keying stall."""
+    global gc_us, gc_last, loop_last
+    t0 = now_us()
+    gc.collect()
+    t1 = now_us()
+    gc_us, gc_last, loop_last = t1 - t0, t1, t1
+
+
+def quiet_gc(t, quiet_since, collected):
+    """Collect once per quiet spell after ~1 unit, and every 2 s while idle.
+    Returns the updated 'collected' flag."""
+    if quiet_since is None:
+        return collected
+    if (not collected and t - quiet_since >= unit_us()) or t - gc_last >= 2_000_000:
+        collect()
+        return True
+    return collected
 
 
 def get_keyboard():
@@ -224,6 +260,7 @@ def key_down():
     if OUTPUT == "keyed":
         hid("press", OUTPUT_KEY)
     report("K", True, t)
+    return t
 
 
 def key_up():
@@ -233,14 +270,18 @@ def key_up():
     if OUTPUT == "keyed":
         hid("release", OUTPUT_KEY)
     report("K", False, t)
+    return t
 
 
 # ---------------- iambic keyer ----------------
-def wait(ms, memory, sending):
-    """Wait ms while latching the opposite paddle (Mode B memory)."""
-    end = now_ms() + ms
-    while now_ms() < end:
-        poll_paddles()
+def wait_until(deadline, memory, sending):
+    """Busy-wait to an absolute deadline (us) while latching the opposite paddle
+    (Mode B memory). Returns the time it ended."""
+    while True:
+        t = now_us()
+        if t >= deadline:
+            return t
+        poll_paddles(t, True)
         if KEYER_MODE == "iambic_b":
             if sending == DIT and dah_pressed():
                 memory[DAH] = True
@@ -248,12 +289,18 @@ def wait(ms, memory, sending):
                 memory[DIT] = True
 
 
-def send(element, memory):
-    unit = 1200 // current_wpm()
+def send(element, memory, start):
+    """Key one element starting at 'start' (us). Tone and space end on exact
+    deadlines measured from 'start', so lengths don't drift. Returns the end of
+    the inter-element space, which the next element chains from."""
+    unit = unit_us()
     key_down()
-    wait(unit * (3 if element == DAH else 1), memory, element)
+    on_end = start + unit * (3 if element == DAH else 1)
+    wait_until(on_end, memory, element)
     key_up()
-    wait(unit, memory, element)   # inter-element space
+    space_end = on_end + unit
+    wait_until(space_end, memory, element)
+    return space_end
 
 
 def iambic_step(last):
@@ -271,6 +318,9 @@ def iambic_step(last):
 def run_iambic():
     last = None
     memory = {DIT: False, DAH: False}
+    timeline = None      # end of the last inter-element space (us)
+    quiet_since = None   # when the keyer went idle (us)
+    collected = True
     while True:
         nxt = iambic_step(last)
         if last is not None:
@@ -279,13 +329,21 @@ def run_iambic():
             if memory[opposite]:
                 nxt = opposite
         memory[DIT] = memory[DAH] = False
+        t = now_us()
         if nxt is None:
             last = None
-            poll_paddles()
+            if quiet_since is None:
+                quiet_since = t
+            poll_paddles(t)
+            collected = quiet_gc(t, quiet_since, collected)
             if ser is None:
-                time.sleep(0.001)
+                time.sleep(0.0005)
             continue
-        send(nxt, memory)
+        # chain off the previous deadline when sending continuously; otherwise start now
+        start = timeline if timeline is not None and t - timeline < unit_us() else t
+        quiet_since = None
+        collected = False
+        timeline = send(nxt, memory, start)
         last = nxt
 
 
@@ -293,14 +351,24 @@ def run_iambic():
 def run_straight():
     down = False
     changed = 0
+    quiet_since = None
+    collected = True
     while True:
+        t = now_us()
         closed = dit_pressed() or dah_pressed()
-        t = now_ms()
-        if closed != down and t - changed >= DEBOUNCE_MS:
+        if closed != down and t - changed >= DEBOUNCE_MS * 1000:
             down, changed = closed, t
-            key_down() if down else key_up()
-        poll_paddles()
-        time.sleep(0.0005)
+            if down:
+                key_down()
+                quiet_since = None
+                collected = False
+            else:
+                key_up()
+                quiet_since = t
+        poll_paddles(t, down)
+        if not down:
+            collected = quiet_gc(t, quiet_since, collected)
+        time.sleep(0.0002)
 
 
 # ---------------- paddle passthrough (v1) ----------------
@@ -308,18 +376,26 @@ def run_paddles():
     state = {DIT: False, DAH: False}
     changed = {DIT: 0, DAH: 0}
     keys = {DIT: DIT_KEY, DAH: DAH_KEY}
+    quiet_since = None
+    collected = True
     while True:
-        t = now_ms()
+        t = now_us()
         if ser is not None:
-            loop_tick(now_us())
+            loop_tick(t, state[DIT] or state[DAH])
         for el, closed in ((DIT, dit_pressed()), (DAH, dah_pressed())):
-            if closed != state[el] and t - changed[el] >= DEBOUNCE_MS:
+            if closed != state[el] and t - changed[el] >= DEBOUNCE_MS * 1000:
                 state[el], changed[el] = closed, t
-                tu = now_us()
                 hid("press" if closed else "release", keys[el])
-                report("D" if el == DIT else "A", closed, tu)
-        led.value = state[DIT] or state[DAH]
-        time.sleep(0.0005)
+                report("D" if el == DIT else "A", closed, t)
+        busy = state[DIT] or state[DAH]
+        led.value = busy
+        if busy:
+            quiet_since = None
+            collected = False
+        elif quiet_since is None:
+            quiet_since = t
+        collected = quiet_gc(t, quiet_since, collected)
+        time.sleep(0.0002)
 
 
 if OUTPUT == "paddles":
