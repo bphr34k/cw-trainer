@@ -6,11 +6,14 @@ A browser-based Morse code (CW) trainer: Koch-style lessons with mastery gating,
 
 ## Features
 
-- **Lessons**: eight sessions following K5LN's Koch-method manual. Pass the character test and word assessment to unlock the next session.
+- **Lessons**: eight sessions following K5LN's Koch-method manual. Pass the character test and word assessment to unlock the next session. **Run today's session** walks through the drills in order (warm-up, new characters, grouped copy, words, sending) and says when you're ready for the test.
 - **Daily warm-ups**: CW Academy "Everyday Send Code" (WR7Q) numbers, warm-up, exercise and drill lines, sent and graded.
 - **Send / decoder**: built-in iambic A/B keyer, straight-key and external-keyer modes, live decode, and spacing/timing grading with a keying timeline.
 - **Weak spots**: per-character copy, send and spacing tracking that weights every drill. A character needs repeated misses (or repeatedly bad spacing before it) to be flagged, and a mix-up pair needs to repeat.
 - **Timing history**: every graded send is logged; the Send tab shows the trend of timing score and character spacing.
+- **Response time**: single-character copy times each answer; slow-but-correct characters become "speed" weak spots (instant recognition, CW Academy style).
+- **Games**: *Duck Blind* (instant characters) and *Decoy Words* (copy behind), built only from completed sessions.
+- **Practice time**: today's minutes and day streak in the header, with a break nudge after 30 minutes.
 - **Practice**: words, phrases, Koch groups, call signs, numbers, plus generated ragchews and CWT, SST, POTA and Field Day exchanges, with optional realistic missends (error, HH, resend).
 - **Call Sign Sprint**: RufzXP-style adaptive-speed call sign copy.
 - **Next steps**: pointers to LCWO, RufzXP, Morse Runner CE and Morse Walker.
@@ -53,6 +56,7 @@ js/report.js        timing score, spacing report, keying timeline
 js/stats.js         copy/send error tracking, weak spots, mix-up alignment
 js/drills.js        drill engines: groupCopy, charCopy, itemCopy, sendSess
 js/qso.js           QSO and contest exchange generator, missends, call signs
+js/usage.js         practice time per day, streak, break nudge
 js/views/*.js       one file per tab
 js/app.js           nav and routing (load last)
 firmware/pico/      CircuitPython firmware for the Pico keyer (not part of the web deploy)

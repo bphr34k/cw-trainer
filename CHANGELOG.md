@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.5.0 (2026-12-10)
+
+### Learning flow (same curriculum)
+- **Run today's session** on each lesson page runs warm-up check, new characters (listen and send back), grouped copy, words 3×, words 1×, sending the words, and a readiness check. Each step can be skipped. The readiness check suggests the test once today's grouped copy reaches the character pass mark.
+- **Response time:** single-character copy measures time from the end of the sound to the keypress (under 0.7 s is instant). Slow-but-correct answers feed a new "speed" weak spot using the two-strike rule. Results show average response time and the slow count. Test scores and gates are unchanged.
+
+### Games (new tab, completed sessions only)
+- **Duck Blind:** each duck sounds a character; type it before it gets away. The window starts at 1.5 s and shrinks with your streak; faster answers score more; 3 lives.
+- **Decoy Words:** copy behind. Typing is locked while the word plays, then there's a short window to type it. The window shrinks with your streak; 3 lives.
+- Both record hits and misses into the weak-spot stats and keep a best score.
+
+### Practice time
+- Active practice time per day and a day streak (5+ minutes a day) shown in the header; a one-time nudge after 30 minutes in a day.
+
+### Fixes
+- Drills no longer keep playing or scoring after you leave them: a `GEN` counter bumps on teardown and every drill timer checks it.
+
 ## v0.4.0 (2026-12-10)
 
 ### Timing history and spacing weak spots

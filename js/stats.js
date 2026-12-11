@@ -5,11 +5,14 @@ const hitR=(c,ok,typed)=>{if(!MORSE[c])return;const s=ST(c);s.n++;if(ok)s.ok++;s
   if(!ok&&typed&&MORSE[typed]&&typed!==c){const m=S.conf[c]||(S.conf[c]={});m[typed]=(m[typed]||0)+1}};
 const hitS=(c,ok)=>{if(!MORSE[c])return;const s=ST(c);s.s=.8*s.s+(ok?0:1)};
 /* spacing: was the gap before this character (sent) a proper 3-unit character space? */
+/* response time (ms from end of the sound to the keypress); slow-but-correct builds a 'speed' weak spot */
+const RT_FAST=700,RT_SLOW=1500;
+const hitT=(c,rt)=>{if(!MORSE[c])return;const s=ST(c);s.t=.8*(s.t||0)+(rt>RT_FAST?1:0)};
 const hitG=(c,ok)=>{if(!MORSE[c]||c==='^')return;const s=ST(c);s.g=.8*(s.g||0)+(ok?0:1)};
 /* weak = decaying miss count; one isolated slip peaks at 1.0, so 1.2 needs two misses in recent attempts */
 const WEAK_MIN=1.2;
-const wkind=c=>{const s=S.cstat[c]||{};return [['copy',s.r||0],['send',s.s||0],['spacing',s.g||0]].sort((x,y)=>y[1]-x[1])[0][0]};
-const weak=c=>{const s=S.cstat[c];if(!s)return 0;const k=Math.max(s.r||0,s.s||0,s.g||0);return k>=WEAK_MIN?k:0};
+const wkind=c=>{const s=S.cstat[c]||{};return [['copy',s.r||0],['send',s.s||0],['spacing',s.g||0],['speed',s.t||0]].sort((x,y)=>y[1]-x[1])[0][0]};
+const weak=c=>{const s=S.cstat[c];if(!s)return 0;const k=Math.max(s.r||0,s.s||0,s.g||0,s.t||0);return k>=WEAK_MIN?k:0};
 const partners=c=>Object.entries(S.conf[c]||{}).filter(x=>x[1]>=2).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);
 /* edit-distance alignment: one entry per sent char -> [sent, typed|null]; dropped/extra chars don't shift the rest */
 const align=(a,b)=>{const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>Array.from({length:n+1},(_,j)=>i?(j?0:i):j));

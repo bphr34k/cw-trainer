@@ -18,7 +18,7 @@ tab('mytab', 'My tab', 60);          // id, nav label, sort order (warm-ups 10 .
 
 2. Add `<script src="js/views/mytab.js"></script>` to `index.html` before `js/app.js`.
 
-The route is `#mytab`. When you leave a tab, `teardown()` stops audio, clears `D.sink`, `copyKey`, `replayFn` and `spaceOk`, and runs anything you pushed onto `cleanup`.
+The route is `#mytab`. Any timer or `play().then()` in your code should capture `const gen = GEN` and stop if `gen !== GEN`, since `teardown()` bumps it when the user leaves. When you leave a tab, `teardown()` stops audio, clears `D.sink`, `copyKey`, `replayFn` and `spaceOk`, and runs anything you pushed onto `cleanup`.
 
 ## Building blocks
 

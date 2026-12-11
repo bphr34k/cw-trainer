@@ -16,6 +16,8 @@ V.lesson=n=>{const l=L[n-1];if(!l)return V.lessons();if(!unlocked(n))return `<di
   const p=P(n),pool=[...cum(n)],w=lessonItems(l,'words'),c=lessonItems(l,'calls'),nm=lessonItems(l,'nums');
   setTimeout(()=>bindLesson(l,pool,w,c,nm));
   return `<a href="#lessons">← Lessons</a><h2 style="margin-top:8px">Session ${n}</h2>
+  <div class="card" style="border-color:var(--acc)"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Today's session</h3><button class="pri" id="lrun">Run today's session</button></div>
+   <p class="mute" style="margin:6px 0 0">Steps through warm-up, new characters, grouped copy, words and sending in order, then tells you if you're ready for the test. Skip any step. The sections below stay available.</p><div id="lrb" style="margin-top:10px"></div></div>
   <div class="card"><h3>New characters</h3><p class="mute">Click to hear it ${S.set.charReps}× at ${S.set.wpm} wpm (spaced so you can send it back). Say it in your head, then send it.${[...l.chars].some(ch=>IAMBIC.includes(ch))?' Iambic characters marked ◆ — use the squeeze (Mode B).':''}</p>
    <div class="keys">${[...l.chars].map(ch=>`<button class="kc" data-p="${esc(ch)}"><b>${pretty(ch)}${IAMBIC.includes(ch)?'<sup style="font-size:13px">◆</sup>':''}</b><span>${sounds(ch)}</span></button>`).join('')}</div>
    <div class="row" style="margin-top:12px"><button id="lsend">Listen &amp; send back (${S.set.charReps}× each)</button></div></div>
@@ -38,6 +40,28 @@ function bindLesson(l,pool,w,c,nm){
   $('#lwp').onclick=()=>itemCopy(wb,{items:w,reps:3,minutes:S.set.wordMin});$('#lw1').onclick=()=>itemCopy(wb,{items:w,reps:1,minutes:S.set.wordMin});
   if($('#lwc'))$('#lwc').onclick=()=>itemCopy(wb,{items:shuffle([...c,...nm]),reps:3});
   $('#lwt').onclick=()=>{const pool2=shuffle(w).slice(0,Math.min(S.set.wordN,w.length));itemCopy(wb,{items:pool2,test:true,onDone:s=>{p.word=Math.max(p.word,s);save();check()}})};
-  $('#lss').onclick=()=>sendSess(sb,{groups:wlist(w,10),mimic:true,strict:true});}
+  $('#lss').onclick=()=>sendSess(sb,{groups:wlist(w,10),mimic:true,strict:true});
+  $('#lrun').onclick=()=>{teardown();runSession($('#lrb'),l,pool,w)};}
+
+/* ---------- guided session: same drills, in order ---------- */
+function runSession(box,l,pool,w){const p=P(l.n);let k=-1;
+  const steps=[
+   {t:'Warm-up',run:b=>{if(S.warm===today()){b.innerHTML='<p class="msg ok">Today\'s warm-up is done.</p>';return true}
+     b.innerHTML='<p style="margin:0">Do today\'s CW Academy warm-up first (numbers plus the four Warm Up lines): <a href="#warmups">open warm-ups</a>, then come back. Or skip it.</p>'}},
+   {t:'New characters: listen and send back',run:(b,done)=>sendSess(b,{groups:[...l.chars].flatMap(ch=>Array(S.set.charReps).fill(ch)),mimic:true,onDone:done})},
+   {t:`Grouped copy (${S.set.grpMin} min)`,run:(b,done)=>groupCopy(b,{pool,fresh:l.chars,size:S.set.grpSize,minutes:S.set.grpMin,onDone:pct=>{p.gc=pct;p.gcd=today();save();done()}})},
+   {t:`Word sounds 3× (${S.set.wordMin} min)`,run:(b,done)=>itemCopy(b,{items:w,reps:3,minutes:S.set.wordMin,onDone:done})},
+   {t:`Word sounds 1× (${S.set.wordMin} min)`,run:(b,done)=>itemCopy(b,{items:w,reps:1,minutes:S.set.wordMin,onDone:done})},
+   {t:'Send the words back',run:(b,done)=>sendSess(b,{groups:wlist(w,10),mimic:true,strict:true,onDone:done})},
+   {t:'Ready for the test?',run:b=>{const g=p.gcd===today()?p.gc:null;
+     b.innerHTML=p.m?'<p class="msg ok">You\'ve already mastered this session, so this was review. Nice work.</p>'
+      :g!=null&&g>=S.set.charPass?`<p class="msg ok">Grouped copy today: ${g}%. You're ready: take the character test and the word assessment in sections 1 and 2 below.</p>`
+      :`<p style="margin:0">Grouped copy today: ${g==null?'skipped':g+'%'}. Take the test once grouped copy reaches ${S.set.charPass}%. Until then, run this session again tomorrow; short daily sessions work best.</p>`;return true}}];
+  const next=()=>{teardown();k++;if(k>=steps.length){box.innerHTML='<p class="msg ok">Session complete.</p>';return}
+    box.innerHTML=`<div class="row" style="justify-content:space-between"><b>Step ${k+1} of ${steps.length}: ${esc(steps[k].t)}</b><button id="rnx">${k<steps.length-1?'Skip →':'Finish'}</button></div>
+     <div class="bar" style="margin:8px 0 12px"><i style="width:${(k+1)/steps.length*100}%"></i></div><div id="rsb"></div>`;
+    const b=$('#rnx'),done=()=>{if(b.isConnected){b.className='pri';b.textContent=k<steps.length-1?'Next step →':'Finish'}};
+    b.onclick=next;if(steps[k].run($('#rsb'),done)===true)done()};
+  next()}
 
 tab('lessons','Lessons',20);
