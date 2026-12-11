@@ -1,7 +1,7 @@
 /* CW Trainer: view: settings
    Listening, keyer, key test, practice lengths, gates, progress import/export. */
 V.settings=()=>{const s=S.set;setTimeout(()=>{
-  document.querySelectorAll('[data-s]').forEach(e=>e.onchange=()=>{const k=e.dataset.s;s[k]=e.type==='checkbox'?e.checked:(isNaN(+e.value)?e.value:+e.value);if(k==='kwpm'||k==='mode'){D.dit=1200/s.kwpm;D.dah=3*D.dit}save();kinfo();if(ac){master.gain.value=s.vol;side.frequency.value=s.tone}});
+  document.querySelectorAll('[data-s]').forEach(e=>e.onchange=()=>{const k=e.dataset.s;s[k]=e.type==='checkbox'?e.checked:(isNaN(+e.value)?e.value:+e.value);if(k==='kwpm'||k==='mode'){D.dit=1200/s.kwpm;D.dah=3*D.dit;D.rec=[]}save();kinfo();if(ac){master.gain.value=s.vol;side.frequency.value=s.tone}});
   $('#xc').onclick=()=>{$('#xt').value=JSON.stringify(S);$('#xt').select();navigator.clipboard?.writeText($('#xt').value).catch(()=>{});$('#xm').textContent='Progress copied (also shown in the box).'};
   $('#xi').onclick=()=>{try{const o=JSON.parse($('#xt').value);S.set={...DEF.set,...o.set};S.prog=o.prog||{};S.cstat=o.cstat||{};S.conf=o.conf||{};S.rz=o.rz||S.rz;S.th=o.th||S.th||[];S.games=o.games||S.games;S.days=o.days||S.days;save();$('#xm').textContent='Imported.';kinfo()}catch(e){$('#xm').textContent='That is not valid progress JSON.'}};
   $('#xr').onclick=()=>{$('#xr2').hidden=false};$('#xr2').onclick=()=>{S.prog={};S.cstat={};S.conf={};S.rz={best:0,peak:0,runs:[]};S.th=[];S.games={};save();$('#xm').textContent='Progress reset.';$('#xr2').hidden=true};

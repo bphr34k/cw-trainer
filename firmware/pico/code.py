@@ -1,4 +1,4 @@
-# WCARC / K5NCO - Pico CW keyer with local sidetone  (v3)
+# WCARC / K5NCO - Pico CW keyer with local sidetone  (v4)
 # Board: Raspberry Pi Pico / Pico H / RP2040 Pico-compatible, CircuitPython 10.x
 # Needs: /lib/adafruit_hid  (Adafruit CircuitPython 10.x library bundle)
 #
@@ -15,8 +15,14 @@
 #     the USB data port, every keyed element edge and every paddle contact edge is
 #     reported with the Pico's own microsecond timestamp. Keying is unchanged.
 #
+# What changed from v3:
+#   - Loop-time report: once a second the Pico sends its longest pause between loop
+#     passes and how many passes took over 2 ms. CircuitPython garbage collection or
+#     a slow USB write shows up here, so it can be told apart from operator timing.
+#
 # Serial protocol (data port, one line per message, \n terminated):
-#   H CWT fw=3 out=<keyed|paddles|none> mode=<keyer mode> wpm=<n>   hello on port open
+#   H CWT fw=4 out=<keyed|paddles|none> mode=<keyer mode> wpm=<n>   hello on port open
+#   L <max_gap_us> <passes_over_2ms> <wpm>                         loop report, every second
 #   E <seq> <pico_us> <ch> <1|0>
 #       ch: K = keyed output (tone/HID key), D = dit paddle, A = dah paddle
 #       1 = on/closed, 0 = off/open
@@ -65,7 +71,7 @@ DEBOUNCE_MS = 5           # straight-key / paddles modes
 # ========================================================
 
 DIT, DAH = 1, 2
-FW = "3"
+FW = "4"
 
 
 # ---------------- hardware ----------------
@@ -121,6 +127,10 @@ if ser is not None:
 ser_seq = 0
 ser_open = False
 pad = {DIT: [False, 0], DAH: [False, 0]}  # debounced paddle state, last change (us)
+loop_last = 0   # time of the previous loop pass (us)
+loop_max = 0    # longest gap between passes in this 1 s window (us)
+loop_slow = 0   # passes over 2 ms in this window
+loop_win = 0    # start of the window (us)
 
 
 def report(ch, on, t_us):
@@ -143,11 +153,31 @@ def out(line):
         pass
 
 
+def loop_tick(t):
+    """Track the longest pause between loop passes; report it once a second."""
+    global loop_last, loop_max, loop_slow, loop_win
+    if loop_last:
+        d = t - loop_last
+        if d > loop_max:
+            loop_max = d
+        if d > 2000:
+            loop_slow += 1
+    loop_last = t
+    if t - loop_win >= 1_000_000:
+        if ser.connected:
+            out("L %d %d %d" % (loop_max, loop_slow, current_wpm()))
+        loop_max = 0
+        loop_slow = 0
+        loop_win = t
+        loop_last = now_us()  # don't count the report's own write
+
+
 def poll_paddles():
     """Report debounced paddle contact edges (human timing). Cheap; call often."""
     if ser is None:
         return
     t = now_us()
+    loop_tick(t)
     for el, closed, ch in ((DIT, dit_pressed(), "D"), (DAH, dah_pressed(), "A")):
         st = pad[el]
         if closed != st[0] and t - st[1] >= DEBOUNCE_MS * 1000:
@@ -280,6 +310,8 @@ def run_paddles():
     keys = {DIT: DIT_KEY, DAH: DAH_KEY}
     while True:
         t = now_ms()
+        if ser is not None:
+            loop_tick(now_us())
         for el, closed in ((DIT, dit_pressed()), (DAH, dah_pressed())):
             if closed != state[el] and t - changed[el] >= DEBOUNCE_MS:
                 state[el], changed[el] = closed, t

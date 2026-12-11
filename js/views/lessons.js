@@ -8,9 +8,16 @@ function weakPanel(){const wl=weakList(curPool());setTimeout(()=>{const b=$('#wk
   return `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Weak spots</h3>${wl.length?`<span class="row"><button class="pri" id="wkc">Copy drill (${S.set.grpMin} min)</button><button id="wks">Send drill</button></span>`:''}</div>
   ${wl.length?`<div class="row" style="margin-top:10px">${wl.map(c=>{const s=S.cstat[c];const conf=partners(c);return `<span class="kc" style="min-width:84px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;text-align:center"><b class="mono" style="font-size:24px">${pretty(c)}</b><br><span class="mute" style="font-size:13px">${wkind(c)}${conf.length?' · vs '+conf.map(pretty).join(' '):''}</span></span>`}).join('')}</div>
   <p class="mute" style="font-size:14px;margin:8px 0 0">Every drill already leans toward these. A character lands here only after repeated misses in its recent attempts — a single slip doesn't count — and correct copies and sends bring it back down. Mix-ups show once the same pair repeats, and those characters get extra practice too.</p>`:'<p class="mute" style="margin:6px 0 0">No weak characters yet — characters you miss repeatedly in any copy or send drill will show up here and get extra practice automatically.</p>'}<div id="wkb" style="margin-top:10px"></div></div>`}
+/* sending readiness: last 5 graded sends tagged with this session (advisory, never gates) */
+function sendReady(l,p){const h=TH().filter(e=>e.ss===l.n).slice(-5),sp=[...l.chars].filter(c=>weak(c)&&wkind(c)==='spacing');
+  const row=(lbl,cls,w,sub)=>`<div style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><div class="row" style="justify-content:space-between;font-size:13px"><span>Sending</span><span style="color:var(--${cls})">${lbl}</span></div>
+    <div class="bar" style="height:6px;margin:6px 0"><i style="width:${w}%;background:var(--${cls})"></i></div><div class="mute" style="font-size:12px">${sub}</div></div>`;
+  if(h.length<2)return row('Not enough sends','mute',0,'Send the words back to rate this');
+  const ts=avg(h.map(e=>e.ts)),cg=avg(h.map(e=>e.cg)),ok=ts>=.8,cls=ok?'ok':'warn';
+  return row(ok?'On track':p.m?'Lagging copy':'Needs work',cls,Math.round(ts*100),`Timing ${Math.round(ts*100)}% · gap ${cg.toFixed(1)}u${cg<2.7?' tight':cg>4?' loose':''}${sp.length?` · spacing: ${sp.map(pretty).join(' ')}`:` · last ${h.length} sends`}`)}
 V.lessons=()=>{const tm=topMastered();return `${S.warm===today()?'':'<div class="card" style="border-color:var(--warn)">Warm up first — <a href="#warmups">do today\'s warm-up</a> before training.</div>'}${weakPanel()}<h2>Lessons</h2><p class="mute">Eight sessions in order. Pass the character test (${S.set.charPass}%) and the word assessment (${S.set.wordPass}%) to master a session and unlock the next. Anything at or below your mastery stays open.</p>
  <div class="grid">${L.map(l=>{const p=S.prog[l.n]||{},u=unlocked(l.n);return `<a class="lesson ${u?'':'lock'}" href="#lesson-${l.n}"><div class="row" style="justify-content:space-between"><b>Session ${l.n}</b><span class="badge ${p.m?'ok':u?'cur':''}">${p.m?'Mastered':u?'Open':'Locked'}</span></div>
-   <div class="ch">${pretty(l.chars.split('').join(' '))}</div><div class="mute" style="font-size:13px">Chars ${p.char||0}% · Words ${p.word||0}%</div></a>`}).join('')}</div>
+   <div class="ch">${pretty(l.chars.split('').join(' '))}</div><div class="mute" style="font-size:13px">Copy: chars ${p.char||0}% · words ${p.word||0}%</div>${u?sendReady(l,p):''}</a>`}).join('')}</div>
  <p class="mute" style="margin-top:14px">${tm===8?'All eight sessions mastered — QSO copy is open on the Practice tab.':`Highest mastered: ${tm||'none yet'}.`}</p>`};
 V.lesson=n=>{const l=L[n-1];if(!l)return V.lessons();if(!unlocked(n))return `<div class="card"><h2>Session ${n} is locked</h2><p>Master session ${n-1} first.</p><a href="#lessons">Back to lessons</a></div>`;
   const p=P(n),pool=[...cum(n)],w=lessonItems(l,'words'),c=lessonItems(l,'calls'),nm=lessonItems(l,'nums');
@@ -33,14 +40,14 @@ function bindLesson(l,pool,w,c,nm){
   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>play(Array(S.set.charReps).fill(b.dataset.p).join(' '),{eff:5}));
   const box=$('#lcb'),wb=$('#lwb'),sb=$('#lsb');const p=P(l.n);
   const check=()=>{if(p.char>=S.set.charPass&&p.word>=S.set.wordPass&&!p.m){p.m=true;save();(box.closest('main')).insertAdjacentHTML('afterbegin',`<div class="card" style="border-color:var(--ok)"><h3 style="color:var(--ok)">Session ${l.n} mastered</h3>${l.n<8?`<a href="#lesson-${l.n+1}">Go to session ${l.n+1} →</a>`:'All sessions complete.'}</div>`)}};
-  $('#lsend').onclick=()=>sendSess(sb,{groups:[...l.chars].flatMap(ch=>Array(S.set.charReps).fill(ch)),mimic:true});
+  $('#lsend').onclick=()=>sendSess(sb,{groups:[...l.chars].flatMap(ch=>Array(S.set.charReps).fill(ch)),mimic:true,ses:l.n});
   $('#lgp').onclick=()=>groupCopy(box,{pool,fresh:l.chars,size:S.set.grpSize,minutes:S.set.grpMin});
   $('#lcp').onclick=()=>charCopy(box,{pool,fresh:l.chars,count:25});
   $('#lct').onclick=()=>charCopy(box,{pool,fresh:l.chars,count:S.set.charN,test:true,onDone:s=>{p.char=Math.max(p.char,s);save();check()}});
   $('#lwp').onclick=()=>itemCopy(wb,{items:w,reps:3,minutes:S.set.wordMin});$('#lw1').onclick=()=>itemCopy(wb,{items:w,reps:1,minutes:S.set.wordMin});
   if($('#lwc'))$('#lwc').onclick=()=>itemCopy(wb,{items:shuffle([...c,...nm]),reps:3});
   $('#lwt').onclick=()=>{const pool2=shuffle(w).slice(0,Math.min(S.set.wordN,w.length));itemCopy(wb,{items:pool2,test:true,onDone:s=>{p.word=Math.max(p.word,s);save();check()}})};
-  $('#lss').onclick=()=>sendSess(sb,{groups:wlist(w,10),mimic:true,strict:true});
+  $('#lss').onclick=()=>sendSess(sb,{groups:wlist(w,10),mimic:true,strict:true,ses:l.n});
   $('#lrun').onclick=()=>{teardown();runSession($('#lrb'),l,pool,w)};}
 
 /* ---------- guided session: same drills, in order ---------- */
@@ -48,11 +55,11 @@ function runSession(box,l,pool,w){const p=P(l.n);let k=-1;
   const steps=[
    {t:'Warm-up',run:b=>{if(S.warm===today()){b.innerHTML='<p class="msg ok">Today\'s warm-up is done.</p>';return true}
      b.innerHTML='<p style="margin:0">Do today\'s CW Academy warm-up first (numbers plus the four Warm Up lines): <a href="#warmups">open warm-ups</a>, then come back. Or skip it.</p>'}},
-   {t:'New characters: listen and send back',run:(b,done)=>sendSess(b,{groups:[...l.chars].flatMap(ch=>Array(S.set.charReps).fill(ch)),mimic:true,onDone:done})},
+   {t:'New characters: listen and send back',run:(b,done)=>sendSess(b,{groups:[...l.chars].flatMap(ch=>Array(S.set.charReps).fill(ch)),mimic:true,onDone:done,ses:l.n})},
    {t:`Grouped copy (${S.set.grpMin} min)`,run:(b,done)=>groupCopy(b,{pool,fresh:l.chars,size:S.set.grpSize,minutes:S.set.grpMin,onDone:pct=>{p.gc=pct;p.gcd=today();save();done()}})},
    {t:`Word sounds 3× (${S.set.wordMin} min)`,run:(b,done)=>itemCopy(b,{items:w,reps:3,minutes:S.set.wordMin,onDone:done})},
    {t:`Word sounds 1× (${S.set.wordMin} min)`,run:(b,done)=>itemCopy(b,{items:w,reps:1,minutes:S.set.wordMin,onDone:done})},
-   {t:'Send the words back',run:(b,done)=>sendSess(b,{groups:wlist(w,10),mimic:true,strict:true,onDone:done})},
+   {t:'Send the words back',run:(b,done)=>sendSess(b,{groups:wlist(w,10),mimic:true,strict:true,onDone:done,ses:l.n})},
    {t:'Ready for the test?',run:b=>{const g=p.gcd===today()?p.gc:null;
      b.innerHTML=p.m?'<p class="msg ok">You\'ve already mastered this session, so this was review. Nice work.</p>'
       :g!=null&&g>=S.set.charPass?`<p class="msg ok">Grouped copy today: ${g}%. You're ready: take the character test and the word assessment in sections 1 and 2 below.</p>`

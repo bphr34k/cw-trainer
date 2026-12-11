@@ -57,8 +57,8 @@ function itemCopy(box,{items,reps=1,test,onDone,o={},minutes=0}){
   $('#icx').onclick=stopPlay;replayFn=()=>{if(i<items.length){rp++;play(Array(reps).fill(itP(items[i])).join(' '),o);inp.focus()}};$('#icr').onclick=replayFn;spaceOk=()=>!(items[i]&&itA(items[i]).includes(' ')&&inp.value.trim());
   go()}
 
-function sendSess(box,{groups,strict=true,mimic=false,o={},onDone}){
-  const gen=GEN;let i=0,buf='',first=true,res=[];resetStats();
+function sendSess(box,{groups,strict=true,mimic=false,o={},onDone,ses}){
+  const gen=GEN;let i=0,buf='',first=true,res=[];resetStats();D.st.ses=ses||null;
   box.innerHTML=`<p class="mute">${mimic?'Listen, then send it back to mimic the sound.':'Send each group.'} ${strict?'A group must be sent without error — otherwise start it again.':''} A group completes as soon as it's right; a pause mid-group is fine. Wrong character? Pause, then resend the group, or send 8 dits to erase.</p>
    <div class="groups" id="sg"></div><div class="live" id="sl"></div><p class="msg" id="sm"></p>
    <div class="row">${mimic?'<button id="sp">Play again</button>':''}<button id="sk">Skip group</button><button id="sx">Finish now</button></div><div id="sr"></div>`;

@@ -1,6 +1,8 @@
 /* CW Trainer: keyer
    Iambic A/B keyer, straight/external pass-through, keyboard paddle mapping and key log. */
 /* ---------- keyer ---------- */
+/* KSRC.pico: while true, the Timing lab feeds the decoder from the Pico's own timestamps and keyboard key events don't add marks */
+const KSRC={pico:false};
 /* KHOOK: plugins can observe raw key events: f(event, isDown). Used by the Timing lab. */
 const KHOOK=[];
 const K={dit:false,dah:false,busy:false,cur:null,latch:false,sq:false,t0:0};
@@ -20,7 +22,7 @@ function paddle(which,down,t=performance.now()){A();
   led(which==='dit'?'#ledDit':'#ledDah',down);
   if(ext()){const now=Math.min(t,performance.now());
     if(down&&!K.t0){K.t0=now;clearTimeout(D.tc);clearTimeout(D.tw);tone(true,now);led('#ledTx',true,'tx')}
-    if(!down&&K.t0&&!Object.values(held).some(Boolean)){tone(false,now);led('#ledTx',false,'tx');mark(K.t0,now);K.t0=0}
+    if(!down&&K.t0&&!Object.values(held).some(Boolean)){tone(false,now);led('#ledTx',false,'tx');if(!KSRC.pico)mark(K.t0,now);K.t0=0}
     return}
   if(K[which]===down)return;K[which]=down;
   if(down){if(K.busy){if((which==='dit')!==(K.cur==='.'))K.latch=true}else startEl(which==='dit'?'.':'-',performance.now())}}
@@ -44,4 +46,4 @@ const keyLbl=()=>`DIT: ${S.set.ditKey||'[ or Left Ctrl'} · DAH: ${S.set.dahKey|
 const focusInd=()=>{const f=document.hasFocus();const e=$('#ledTx');e&&e.parentElement.classList.toggle('nofocus',!f)};
 addEventListener('focus',focusInd);setInterval(focusInd,1000);
 addEventListener('blur',()=>{for(const k in held)held[k]=0;for(const p of['dit','dah']){clearTimeout(gt[p]);gt[p]=0}paddle('dit',false);paddle('dah',false);focusInd()});
-const kinfo=()=>$('#kinfo').textContent=`${{S:'Straight key',K:'External keyer'}[S.set.mode]||'Iambic '+S.set.mode} · ${S.set.kwpm} wpm`;
+const kinfo=()=>$('#kinfo').textContent=`${{S:'Straight key',K:'External keyer'}[S.set.mode]||'Iambic '+S.set.mode} · ${S.set.kwpm} wpm${KSRC.pico?' · Pico timing':''}`;

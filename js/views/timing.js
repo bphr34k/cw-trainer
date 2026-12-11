@@ -4,7 +4,7 @@
    Keyed (or, in "paddles" output mode, D/A) edges are paired with the browser's keyboard events.
    The Pico timestamps are ground truth; the difference is the delay and jitter USB HID + browser add.
    Needs Chrome or Edge on https:// or file:// (Web Serial). */
-const SER={port:null,reader:null,piped:null,fw:'',out:'keyed',view:'K',seq:0,drops:0,q:{},pairs:[],bySeq:{},open:{},lastUp:{},rows:[],dirty:false,msg:''};
+const SER={loop:[],wpm:null,mode:'',kt0:null,port:null,reader:null,piped:null,fw:'',out:'keyed',view:'K',seq:0,drops:0,q:{},pairs:[],bySeq:{},open:{},lastUp:{},rows:[],dirty:false,msg:''};
 const HIDK=['ControlLeft','ControlRight','BracketLeft','BracketRight'];
 const serLbl=s=>({K:'KEY',D:'DIT',A:'DAH'})[s]||s;
 
@@ -26,18 +26,24 @@ function serContact(ev){
   if(ev.down){SER.open[ev.s]={us:ev.us,seq:ev.seq,gap:SER.lastUp[g]==null?null:(ev.us-SER.lastUp[g])/1000};return}
   const o=SER.open[ev.s];SER.open[ev.s]=null;SER.lastUp[g]=ev.us;if(!o)return;
   SER.rows.push({s:ev.s,held:(ev.us-o.us)/1000,gap:o.gap,dseq:o.seq,useq:ev.seq});if(SER.rows.length>500)SER.rows.shift()}
+/* Pico grading: once ~10 edges are paired the clock offset is known; keyed (K) edges then drive the decoder directly */
+const picoOn=()=>!!SER.port&&SER.out==='keyed'&&ext()&&S.set.picoGrade!==false&&SER.pairs.length>=10;
+function picoSync(){const on=picoOn();if(on!==KSRC.pico){KSRC.pico=on;SER.kt0=null;kinfo()}return on}
+function picoEdge(ev){if(ev.s!=='K'||!picoSync())return;const t=ev.us/1000+serBase();
+  if(ev.down){SER.kt0=t;clearTimeout(D.tc);clearTimeout(D.tw)}else if(SER.kt0!=null){mark(SER.kt0,t);SER.kt0=null}}
 function serLine(l){let m=/^E (\d+) (\d+) ([KDA]) ([01])$/.exec(l);
-  if(m){const ev={seq:+m[1],us:+m[2],s:m[3],down:m[4]==='1'};if(SER.seq&&ev.seq>SER.seq+1)SER.drops+=ev.seq-SER.seq-1;SER.seq=ev.seq;serContact(ev);serPair('p',ev);return}
-  if((m=/^H (.*)$/.exec(l))){SER.fw=m[1];SER.out=(/out=(\w+)/.exec(m[1])||[])[1]||'keyed';SER.view=SER.out==='paddles'?'P':'K';serDirty()}}
+  if(m){const ev={seq:+m[1],us:+m[2],s:m[3],down:m[4]==='1'};if(SER.seq&&ev.seq>SER.seq+1)SER.drops+=ev.seq-SER.seq-1;SER.seq=ev.seq;serContact(ev);serPair('p',ev);picoEdge(ev);return}
+  if((m=/^L (\d+) (\d+) (\d+)$/.exec(l))){SER.loop.push({t:Date.now(),max:+m[1],st:+m[2]});if(SER.loop.length>600)SER.loop.shift();SER.wpm=+m[3];return serDirty()}
+  if((m=/^H (.*)$/.exec(l))){SER.fw=m[1];SER.out=(/out=(\w+)/.exec(m[1])||[])[1]||'keyed';SER.mode=(/mode=(\w+)/.exec(m[1])||[])[1]||'';SER.wpm=+((/wpm=(\d+)/.exec(m[1])||[])[1])||SER.wpm;if(SER.wpm&&ext()){D.dit=1200/SER.wpm;D.dah=3*D.dit;D.rec=[]}SER.view=SER.out==='paddles'?'P':'K';serDirty()}}
 async function serConnect(){
   if(!('serial' in navigator)){SER.msg='Web Serial isn\'t available here. Use Chrome or Edge, from the GitHub Pages link or a local file.';return serDirty()}
   try{SER.port=await navigator.serial.requestPort();await SER.port.open({baudRate:115200})}
   catch(e){SER.port=null;SER.msg=/policy|allowed|secure/i.test(e.message)?'This page is blocked from using serial ports here. Open it from GitHub Pages instead.':'Not connected: '+e.message;return serDirty()}
-  Object.assign(SER,{fw:'',out:'keyed',seq:0,drops:0,q:{},open:{},lastUp:{},msg:'Connected. Waiting for the Pico hello and paddle events.'});serDirty();
+  Object.assign(SER,{loop:[],wpm:null,mode:'',kt0:null,fw:'',out:'keyed',seq:0,drops:0,q:{},open:{},lastUp:{},msg:'Connected. Waiting for the Pico hello and paddle events.'});serDirty();
   const dec=new TextDecoderStream();SER.piped=SER.port.readable.pipeTo(dec.writable).catch(()=>{});SER.reader=dec.readable.getReader();let buf='';
   try{for(;;){const {value,done}=await SER.reader.read();if(done)break;buf+=value;let i;while((i=buf.indexOf('\n'))>=0){serLine(buf.slice(0,i).trim());buf=buf.slice(i+1)}}}catch(e){}
   await serClose('Disconnected.')}
-async function serClose(msg){const p=SER.port;if(!p)return;SER.port=null;try{await SER.reader?.cancel()}catch(e){}try{await SER.piped}catch(e){}try{await p.close()}catch(e){}SER.reader=null;SER.msg=msg||'Disconnected.';serDirty()}
+async function serClose(msg){const p=SER.port;if(!p)return;SER.port=null;try{await SER.reader?.cancel()}catch(e){}try{await SER.piped}catch(e){}try{await p.close()}catch(e){}SER.reader=null;SER.msg=msg||'Disconnected.';picoSync();serDirty()}
 function serDirty(){if(SER.dirty)return;SER.dirty=true;requestAnimationFrame(()=>{SER.dirty=false;serRender()})}
 
 const pct=(a,q)=>{if(!a.length)return null;const b=[...a].sort((x,y)=>x-y);return b[Math.min(b.length-1,Math.floor(q*b.length))]};
@@ -49,7 +55,16 @@ function serRender(){const el=$('#serStats');if(!el)return;
   const b=serBase(),lat=SER.pairs.slice(-500).map(p=>p.d-b);
   const rows=SER.rows.filter(r=>SER.view==='K'?r.s==='K':r.s!=='K').slice(-200).map(r=>({...r,hid:(SER.bySeq[r.useq]!=null&&SER.bySeq[r.dseq]!=null)?SER.bySeq[r.useq]-SER.bySeq[r.dseq]:null}));
   const err=rows.filter(r=>r.hid!=null).map(r=>Math.abs(r.hid-r.held));
-  el.innerHTML=`<div class="stats">
+  const lp=SER.loop.slice(-10),lp60=SER.loop.slice(-60),lmax=lp.length?Math.max(...lp.map(x=>x.max))/1000:null,lst=lp60.reduce((a,x)=>a+x.st,0);
+  const u=SER.wpm?1200/SER.wpm:null,iam=/^iambic/.test(SER.mode),kel=u&&iam?SER.rows.filter(r=>r.s==='K').slice(-200).map(r=>{const id=Math.abs(r.held-u)<Math.abs(r.held-3*u)?u:3*u;return r.held-id}):[];
+  picoSync();
+  el.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:6px"><label class="f" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="serPg" ${S.set.picoGrade!==false?'checked':''} style="width:20px;height:20px"> Grade from Pico timing</label>
+   <span class="badge ${KSRC.pico?'ok':''}">${KSRC.pico?'Drills are graded from Pico timing':SER.port?(SER.out!=='keyed'?'Needs keyed output':!ext()?'Set Settings → External keyer':SER.pairs.length<10?`Syncing clocks (${SER.pairs.length}/10 edges)`:'Off'):'Not connected'}</span></div>
+  <div class="stats">
+   <div class="stat"><b style="color:${lmax!=null&&lmax>2?'var(--warn)':'inherit'}">${f1(lmax)} ms</b><span>longest firmware loop pause, last 10 s${lmax==null?' (needs firmware v4)':''}</span></div>
+   <div class="stat"><b>${lp60.length?lst:'—'}</b><span>loop pauses over 2 ms, last minute</span></div>
+   ${kel.length?`<div class="stat"><b style="color:${Math.max(...kel.map(Math.abs))>2?'var(--warn)':'inherit'}">${f1(avg(kel.map(Math.abs)))} ms</b><span>keyer element error vs ideal at ${SER.wpm} wpm (worst ${f1(Math.max(...kel.map(Math.abs)))}). The Pico forms these, so any error here is firmware, not you</span></div>`:''}</div>
+  <div class="stats">
    <div class="stat"><b>${SER.pairs.length}</b><span>edges matched${SER.drops?` · ${SER.drops} dropped by Pico`:''}</span></div>
    <div class="stat"><b>${f1(pct(lat,.5))} ms</b><span>median added delay (USB + browser, beyond the fastest edge)</span></div>
    <div class="stat"><b>${f1(pct(lat,.95))} ms</b><span>95th percentile added delay</span></div>
@@ -58,7 +73,7 @@ function serRender(){const el=$('#serStats');if(!el)return;
    <div class="row" style="margin:6px 0"><label class="f" style="flex-direction:row">Show <select id="serView"><option value="K" ${SER.view==='K'?'selected':''}>Keyed elements (what was sent)</option><option value="P" ${SER.view==='P'?'selected':''}>Paddle contacts (your hands)</option></select></label></div>
    <table class="mono" style="font-size:14px"><thead><tr><th>${SER.view==='K'?'Element':'Paddle'}</th><th>Held (Pico)</th><th>Held (browser)</th><th>Error</th><th>Gap before</th></tr></thead><tbody>
    ${rows.slice(-25).reverse().map(r=>`<tr><td>${serLbl(r.s)}</td><td>${msf(r.held)}</td><td>${msf(r.hid)}</td><td style="color:${r.hid!=null&&Math.abs(r.hid-r.held)>5?'var(--warn)':'inherit'}">${r.hid==null?'—':(r.hid-r.held>=0?'+':'')+msf(r.hid-r.held)}</td><td>${msf(r.gap)}</td></tr>`).join('')||'<tr><td colspan="5" class="mute">Work the paddles. Each element or contact shows up here.</td></tr>'}</tbody></table>`;
-  $('#serView').onchange=e=>{SER.view=e.target.value;serRender()}}
+  $('#serView').onchange=e=>{SER.view=e.target.value;serRender()};$('#serPg').onchange=e=>{S.set.picoGrade=e.target.checked;save();picoSync();serRender()}}
 function serCsv(){const b=serBase()||0;const lines=['seq,pico_us,paddle,state,browser_ms,added_delay_ms',...SER.pairs.map(p=>[p.seq,p.us,serLbl(p.s),p.down?'closed':'open',p.t.toFixed(3),(p.d-b).toFixed(3)].join(','))];
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download=`cw-timing-${today()}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 

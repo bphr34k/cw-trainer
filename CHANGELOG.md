@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.6.0 (2026-12-10)
+
+### Sending readiness (lesson grid)
+- Each open session card shows a Sending status from its last 5 graded sends: On track (timing 80%+), Needs work, or Lagging copy (mastered but timing under 80%). Also shows average character gap (flagged tight or loose) and any spacing weak spots among that session's characters. Advisory only; nothing is gated.
+- Graded sends from lesson pages and the guided session are tagged with their session number (`ss` in the timing history). Only sends made after this version count.
+
+### Grading from Pico timing (suggested by KF5JEX)
+- With the Timing lab connected, keyed output, External keyer mode and at least 10 paired edges (to learn the clock offset), the decoder takes key-down and key-up times from the Pico's own timestamps. Keyboard key events stop adding marks. Every drill, warm-up and timing-history score is then graded from ground truth.
+- "Grade from Pico timing" switch in the Timing lab (on by default) and a "Pico timing" tag in the header while active. Timing-history entries record whether Pico timing was used.
+
+### Fix: external keyer decoding could get stuck
+- In straight/external keyer mode the decoder learned dit and dah length with a running average, so one odd first press (a key held during page load, a stray Left Ctrl) could leave it calling everything a dit until the mode was changed in Settings. It now re-fits the dit length from the last 24 marks on every mark, with each mark's influence capped so outliers can't skew it, and recovers within a few elements. A Pico hello seeds the exact speed.
+
+### Firmware v4 and stall visibility (suggested by KF5JEX)
+- Firmware v4 sends a once-a-second loop report: longest pause between loop passes, passes over 2 ms, and current WPM.
+- The Timing lab shows the longest loop pause (last 10 s) and pauses over 2 ms (last minute), and in iambic mode the keyer element error against ideal length at the current speed. Any error there comes from the firmware, not the operator.
+
 ## v0.5.0 (2026-12-10)
 
 ### Learning flow (same curriculum)

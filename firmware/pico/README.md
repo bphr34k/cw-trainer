@@ -33,14 +33,20 @@ When the trainer's **Timing lab** has the data port open, firmware v3 reports, w
 - every **paddle contact** edge (`D` / `A`): your hand timing
 
 ```
-H CWT fw=3 out=keyed mode=iambic_b wpm=25         hello, sent when the port opens
+H CWT fw=4 out=keyed mode=iambic_b wpm=25         hello, sent when the port opens
 E <seq> <pico_us> <K|D|A> <1|0>                   1 = on/closed, 0 = off/open
+L <max_gap_us> <passes_over_2ms> <wpm>            loop report, once a second (v4)
 ```
 
 Keying is unchanged. Serial writes have a 10 ms timeout, so a stalled host can't hold up the keyer.
 
+The loop report (v4) shows whether CircuitPython itself stalls: garbage collection or a slow USB write pauses the loop, and an edge during a pause gets a late timestamp that looks like operator timing. The Timing lab shows the longest pause and how many passes ran over 2 ms. In iambic mode it also compares each keyed element to its ideal length at the current speed. The Pico forms those elements, so any error there comes from the firmware.
+
+If pauses show up, the planned fixes in order are: run `gc.collect()` while the keyer is idle between characters, reuse a preallocated buffer for serial lines, and only then move edge timestamping to interrupts (C or MicroPython).
+
 ## Versions
 
+- **v4**: once-a-second loop-time report (longest pause, passes over 2 ms, current WPM). Keying unchanged.
 - **v3**: serial timing port (keyed and paddle edges, µs timestamps); `boot.py` enables the data port without locking anything down.
 - **v2**: the Pico is the keyer (iambic A/B or straight), local sidetone on GP22, keyed output as one held key (Left Ctrl), optional speed pot.
 - **v1**: W5EKC-style paddle passthrough (`[` / `]` keys), debounce, reconnect after the host sleeps.

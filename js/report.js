@@ -8,7 +8,7 @@ function timingScore(st){const s=[];for(const g of st.char)s.push(Math.max(0,1-M
 /* ---------- timing history ---------- */
 const TH=()=>S.th||(S.th=[]);
 function logTiming(st,acc){if(st.logged||st.char.length<5)return;const ts=timingScore(st);if(ts==null)return;st.logged=true;
-  const e={t:Date.now(),ts:+ts.toFixed(3),cg:+avg(st.char).toFixed(2),wg:st.word.length?+avg(st.word).toFixed(2):null,acc:acc==null?null:+acc.toFixed(3),m:S.set.mode,w:S.set.kwpm};
+  const e={t:Date.now(),ss:st.ses||null,pico:KSRC.pico||undefined,ts:+ts.toFixed(3),cg:+avg(st.char).toFixed(2),wg:st.word.length?+avg(st.word).toFixed(2):null,acc:acc==null?null:+acc.toFixed(3),m:S.set.mode,w:S.set.kwpm};
   if(S.set.mode==='S'&&st.dit.length&&st.dah.length)e.r=+(avg(st.dah)/avg(st.dit)).toFixed(2);
   const h=TH();h.push(e);if(h.length>300)h.splice(0,h.length-300);save()}
 function spark(vals,{min,max,ideal}){const W=460,H=90,n=vals.length;if(n<2)return'<p class="mute" style="margin:0">Needs at least two sessions.</p>';

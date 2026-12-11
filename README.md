@@ -17,7 +17,8 @@ A browser-based Morse code (CW) trainer: Koch-style lessons with mastery gating,
 - **Practice**: words, phrases, Koch groups, call signs, numbers, plus generated ragchews and CWT, SST, POTA and Field Day exchanges, with optional realistic missends (error, HH, resend).
 - **Call Sign Sprint**: RufzXP-style adaptive-speed call sign copy.
 - **Next steps**: pointers to LCWO, RufzXP, Morse Runner CE and Morse Walker.
-- **Timing lab**: reads Pico keyer timestamps over Web Serial. It shows true element and paddle-contact timing and how much delay USB and the browser add.
+- **Timing lab**: reads Pico keyer timestamps over Web Serial. It shows true element and paddle-contact timing, how much delay USB and the browser add, and firmware loop pauses. While connected it can grade every drill from the Pico's timestamps instead of keyboard events.
+- **Sending readiness**: each session card shows whether your sending timing is keeping up with your copy (advisory only).
 
 ## Keyer input
 
