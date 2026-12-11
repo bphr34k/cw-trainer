@@ -1,7 +1,7 @@
 /* CW Trainer service worker: once the page has loaded over https (GitHub Pages), it keeps working offline,
    which is what makes "Add to Home Screen" on iPhone/Android behave like an app.
    Every release: bump VERSION, and add any new file to FILES, or visitors keep the old cached copy. */
-const VERSION='cwt-0.9.0';
+const VERSION='cwt-0.9.1';
 const FILES=[
 "./",
 "index.html",

@@ -7,7 +7,9 @@ const KSRC={pico:false};
 const KHOOK=[];
 const K={dit:false,dah:false,busy:false,cur:null,latch:false,sq:false,t0:0};
 const at=t=>ac.currentTime+Math.max(0,(t-performance.now())/1000);
-function tone(on,t){A();if(!S.set.sidetone&&on)return;const x=at(t);sideG.gain.cancelScheduledValues(x);sideG.gain.setValueAtTime(on?0:1,x);sideG.gain.linearRampToValueAtTime(on?1:0,x+.005)}
+/* page sidetone: glide from whatever level it's at (no jumps, so no clicks). With sidetone off it stays silent:
+   it used to jump to full volume and ramp down on every key release, which was the click. */
+function tone(on,t){A();const g=sideG.gain,x=at(t);g.cancelScheduledValues(x);g.setTargetAtTime(on&&S.set.sidetone?1:0,x,.0015)}
 function led(id,on,cls='on'){const e=$(id);e&&e.classList.toggle(cls,on)}
 function startEl(type,t){const u=1200/S.set.kwpm,d=type==='.'?u:3*u,opp=type==='.'?'dah':'dit';
   K.busy=true;K.cur=type;K.latch=false;K.sq=K[opp];
