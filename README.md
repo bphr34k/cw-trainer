@@ -70,7 +70,7 @@ sw.js               offline cache (bump VERSION and update FILES every release)
 manifest.webmanifest  home-screen app name, colors, icons
 fonts/              IBM Plex Sans/Mono (SIL OFL 1.1)
 icons/              app and home-screen icons
-firmware/pico/      CircuitPython firmware for the Pico keyer (not part of the web deploy)
+firmware/pico/      CircuitPython firmware for the Pico keyer, plus BUILD.md hardware guide (not part of the web deploy)
 ```
 
 Plain classic scripts that share one global scope, loaded in order. See [CONTRIBUTING.md](CONTRIBUTING.md) to add a tab or drill.

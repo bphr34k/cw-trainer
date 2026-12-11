@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 540" width="980" height="540" font-family="Helvetica, Arial, sans-serif">
+<rect width="980" height="540" fill="#ffffff"/>
+<text x="490.0" y="34" font-size="22" font-weight="bold" text-anchor="middle" fill="#111">Wiring: paddle jack, passive buzzer and optional speed pot</text>
+<rect x="430" y="80" width="140" height="434" rx="8" fill="#1d7a3a" stroke="#0e4d23" stroke-width="2"/>
+<text x="500" y="104" font-size="15" font-weight="bold" text-anchor="middle" fill="#fff">Pico H</text>
+<text x="500" y="122" font-size="12" text-anchor="middle" fill="#cfe">right header (part)</text>
+<line x1="416" y1="150" x2="584" y2="150" stroke="#c9a640" stroke-width="3"/>
+<rect x="438" y="139" width="124" height="22" rx="4" fill="#1d7a3a"/>
+<text x="448" y="155" font-size="13" font-weight="bold" fill="#fff">26</text>
+<text x="476" y="155" font-size="13" fill="#fff">GP20</text>
+<line x1="416" y1="178" x2="584" y2="178" stroke="#c9a640" stroke-width="3"/>
+<rect x="438" y="167" width="124" height="22" rx="4" fill="#1d7a3a"/>
+<text x="448" y="183" font-size="13" font-weight="bold" fill="#fff">27</text>
+<text x="476" y="183" font-size="13" fill="#fff">GP21</text>
+<line x1="416" y1="206" x2="584" y2="206" stroke="#c9a640" stroke-width="3"/>
+<rect x="438" y="195" width="124" height="22" rx="4" fill="#1d7a3a"/>
+<text x="448" y="211" font-size="13" font-weight="bold" fill="#fff">28</text>
+<text x="476" y="211" font-size="13" fill="#ffe08a">GND</text>
+<line x1="416" y1="234" x2="584" y2="234" stroke="#c9a640" stroke-width="3"/>
+<rect x="438" y="223" width="124" height="22" rx="4" fill="#1d7a3a"/>
+<text x="448" y="239" font-size="13" font-weight="bold" fill="#fff">29</text>
+<text x="476" y="239" font-size="13" fill="#fff">GP22</text>
+<line x1="416" y1="262" x2="584" y2="262" stroke="#c9a640" stroke-width="3"/>
+<rect x="438" y="251" width="124" height="22" rx="4" fill="#1d7a3a"/>
+<text x="448" y="267" font-size="13" font-weight="bold" fill="#fff">30</text>
+<text x="476" y="267" font-size="13" fill="#fff">RUN</text>
+<line x1="416" y1="290" x2="584" y2="290" stroke="#c9a640" stroke-width="3"/>
+<rect x="438" y="279" width="124" height="22" rx="4" fill="#1d7a3a"/>
+<text x="448" y="295" font-size="13" font-weight="bold" fill="#fff">31</text>
+<text x="476" y="295" font-size="13" fill="#fff">GP26</text>
+<line x1="416" y1="318" x2="584" y2="318" stroke="#c9a640" stroke-width="3"/>
+<rect x="438" y="307" width="124" height="22" rx="4" fill="#1d7a3a"/>
+<text x="448" y="323" font-size="13" font-weight="bold" fill="#fff">32</text>
+<text x="476" y="323" font-size="13" fill="#fff">GP27</text>
+<line x1="416" y1="346" x2="584" y2="346" stroke="#c9a640" stroke-width="3"/>
+<rect x="438" y="335" width="124" height="22" rx="4" fill="#1d7a3a"/>
+<text x="448" y="351" font-size="13" font-weight="bold" fill="#fff">33</text>
+<text x="476" y="351" font-size="13" fill="#ffe08a">AGND</text>
+<line x1="416" y1="374" x2="584" y2="374" stroke="#c9a640" stroke-width="3"/>
+<rect x="438" y="363" width="124" height="22" rx="4" fill="#1d7a3a"/>
+<text x="448" y="379" font-size="13" font-weight="bold" fill="#fff">34</text>
+<text x="476" y="379" font-size="13" fill="#fff">GP28</text>
+<line x1="416" y1="402" x2="584" y2="402" stroke="#c9a640" stroke-width="3"/>
+<rect x="438" y="391" width="124" height="22" rx="4" fill="#1d7a3a"/>
+<text x="448" y="407" font-size="13" font-weight="bold" fill="#fff">35</text>
+<text x="476" y="407" font-size="13" fill="#fff">ADC_VREF</text>
+<line x1="416" y1="430" x2="584" y2="430" stroke="#c9a640" stroke-width="3"/>
+<rect x="438" y="419" width="124" height="22" rx="4" fill="#1d7a3a"/>
+<text x="448" y="435" font-size="13" font-weight="bold" fill="#fff">36</text>
+<text x="476" y="435" font-size="13" fill="#fff">3V3</text>
+<line x1="416" y1="458" x2="584" y2="458" stroke="#c9a640" stroke-width="3"/>
+<rect x="438" y="447" width="124" height="22" rx="4" fill="#1d7a3a"/>
+<text x="448" y="463" font-size="13" font-weight="bold" fill="#fff">37</text>
+<text x="476" y="463" font-size="13" fill="#fff">3V3_EN</text>
+<line x1="416" y1="486" x2="584" y2="486" stroke="#c9a640" stroke-width="3"/>
+<rect x="438" y="475" width="124" height="22" rx="4" fill="#1d7a3a"/>
+<text x="448" y="491" font-size="13" font-weight="bold" fill="#fff">38</text>
+<text x="476" y="491" font-size="13" fill="#ffe08a">GND</text>
+<rect x="70" y="110" width="190" height="130" rx="8" fill="#f3f3f3" stroke="#888"/>
+<text x="165" y="134" font-size="15" font-weight="bold" text-anchor="middle" fill="#111">3.5 mm stereo jack</text>
+<text x="165" y="152" font-size="12" text-anchor="middle" fill="#555">(paddle plugs in here)</text>
+<circle cx="250" cy="178" r="6" fill="#1f6fd1"/><text x="90" y="183" font-size="14" fill="#111">T  tip</text>
+<path d="M256,178 C336.0,178 336.0,150 416,150" fill="none" stroke="#1f6fd1" stroke-width="3"/>
+<circle cx="250" cy="202" r="6" fill="#1f6fd1"/><text x="90" y="207" font-size="14" fill="#111">R  ring</text>
+<path d="M256,202 C336.0,202 336.0,178 416,178" fill="none" stroke="#1f6fd1" stroke-width="3"/>
+<circle cx="250" cy="226" r="6" fill="#222"/><text x="90" y="231" font-size="14" fill="#111">S  sleeve</text>
+<path d="M256,226 C336.0,226 336.0,206 416,206" fill="none" stroke="#222" stroke-width="3"/>
+<rect x="730" y="110" width="200" height="150" rx="8" fill="#f3f3f3" stroke="#888"/>
+<circle cx="880" cy="180" r="34" fill="#222"/><circle cx="880" cy="180" r="5" fill="#666"/>
+<text x="830" y="134" font-size="15" font-weight="bold" text-anchor="middle" fill="#111">Passive buzzer module</text>
+<circle cx="742" cy="166" r="6" fill="#d62828"/><text x="756" y="171" font-size="14" font-weight="bold" fill="#111">VCC</text>
+<path d="M736,166 C660.0,166 660.0,430 584,430" fill="none" stroke="#d62828" stroke-width="3"/>
+<circle cx="742" cy="196" r="6" fill="#e07b00"/><text x="756" y="201" font-size="14" font-weight="bold" fill="#111">I/O</text>
+<path d="M736,196 C660.0,196 660.0,234 584,234" fill="none" stroke="#e07b00" stroke-width="3"/>
+<circle cx="742" cy="226" r="6" fill="#222"/><text x="756" y="231" font-size="14" font-weight="bold" fill="#111">GND</text>
+<path d="M736,226 C660.0,226 660.0,486 584,486" fill="none" stroke="#222" stroke-width="3"/>
+<text x="830" y="282" font-size="12" text-anchor="middle" fill="#555">Some boards print S / + / - instead.</text>
+<rect x="70" y="330" width="190" height="130" rx="8" fill="#f7f2fc" stroke="#7b3fbf" stroke-dasharray="6 4"/>
+<text x="165" y="354" font-size="15" font-weight="bold" text-anchor="middle" fill="#7b3fbf">10k speed pot (optional)</text>
+<circle cx="250" cy="390" r="6" fill="#d62828"/><text x="90" y="395" font-size="14" fill="#111">end A → pin 36</text>
+<path d="M256,390 C336.0,390 336.0,430 416,430" fill="none" stroke="#d62828" stroke-width="3" stroke-dasharray="7 5"/>
+<circle cx="250" cy="414" r="6" fill="#7b3fbf"/><text x="90" y="419" font-size="14" fill="#111">wiper → pin 31</text>
+<path d="M256,414 C336.0,414 336.0,290 416,290" fill="none" stroke="#7b3fbf" stroke-width="3" stroke-dasharray="7 5"/>
+<circle cx="250" cy="438" r="6" fill="#7b3fbf"/><text x="90" y="443" font-size="14" fill="#111">end B → pin 33</text>
+<path d="M256,438 C336.0,438 336.0,346 416,346" fill="none" stroke="#7b3fbf" stroke-width="3" stroke-dasharray="7 5"/>
+<text x="490.0" y="526" font-size="13" text-anchor="middle" fill="#555">One jumper per header pin. Buzzer VCC and pot end A both need pin 36: splice them if you fit the pot. Pins 28 and 38 are both GND.</text>
+</svg>

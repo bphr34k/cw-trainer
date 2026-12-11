@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Docs
+- `firmware/pico/BUILD.md`: hardware build guide for the Pico H keyer: parts list, pin map and wiring diagrams by physical pin number, passive buzzer selection and settings, paddle jack identification, optional speed pot, flashing, bench test and troubleshooting.
+
 ## v0.9.0 (2026-12-11)
 
 ### Home-screen app and offline

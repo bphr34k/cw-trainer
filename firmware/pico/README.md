@@ -4,13 +4,15 @@ CircuitPython firmware for a Raspberry Pi Pico (RP2040). The Pico is the keyer (
 
 ## Wiring (Pico pin numbers)
 
+Full build guide with pin diagrams, buzzer selection, bench test and troubleshooting: [BUILD.md](BUILD.md).
+
 | Connection | Pico pin |
 |---|---|
 | Paddle tip | pin 26 (GP20) |
 | Paddle ring | pin 27 (GP21) |
 | Paddle sleeve | pin 28 (GND) |
 | Buzzer module I/O | pin 29 (GP22) |
-| Buzzer VCC / GND | pin 36 (3V3 OUT) / pin 28 |
+| Buzzer VCC / GND | pin 36 (3V3 OUT) / pin 38 (any GND; pin 28 works too) |
 | Speed pot wiper (optional, 10k) | pin 31 (GP26/A0); ends to pin 36 and pin 33 (AGND) |
 
 ## Install
