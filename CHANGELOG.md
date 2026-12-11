@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.9.0 (2026-12-11)
+
+### Home-screen app and offline
+- Published on GitHub Pages: https://bphr34k.github.io/cw-trainer/
+- Web app manifest, app icons and a service worker: Add to Home Screen on iPhone/Android opens full screen and works offline after the first load. New versions are offered with a Reload notice rather than swapped in mid-drill.
+- Fonts (IBM Plex Sans/Mono, SIL OFL 1.1) are self-hosted. The page makes no third-party requests.
+
+### Timing lab
+- Hidden where Web Serial can't work: plain-http servers (the NAS), phones, Safari and Firefox, and frames that block it.
+
 ## v0.8.0 (2026-12-11)
 
 ### Flow

@@ -42,3 +42,4 @@ The route is `#mytab`. Any timer or `play().then()` in your code should capture 
 - Store new data under its own key in `S` (e.g. `S.mytab`) and default it where you read it.
 - Escape anything user-typed with `esc()` and prosigns with `pretty()`.
 - Record each change in `CHANGELOG.md`.
+- **Every release:** bump `VERSION` in `sw.js`, and add any new file to its `FILES` list. Otherwise home-screen and offline users keep the old cached copy.

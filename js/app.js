@@ -8,3 +8,12 @@ function route(){teardown();const h=(location.hash||'#warmups').slice(1);const [
   scrollTo(0,0)}
 addEventListener('hashchange',route);addEventListener('pointerdown',()=>A(),{once:true});
 kinfo();route();
+
+/* offline / home-screen app: register the service worker on https only (GitHub Pages), never inside a frame.
+   When a new version has downloaded, offer a reload instead of switching under the user mid-drill. */
+if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window){let asked=false;
+  navigator.serviceWorker.register('sw.js').then(reg=>{const offer=w=>{toast('A new version is ready. <a href="#" id="swUp">Reload</a>');
+      $('#swUp').onclick=e=>{e.preventDefault();asked=true;w.postMessage('skip')}};
+    if(reg.waiting&&navigator.serviceWorker.controller)offer(reg.waiting);
+    reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)offer(w)})})}).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(asked)location.reload()})}

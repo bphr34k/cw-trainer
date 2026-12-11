@@ -29,9 +29,15 @@ A browser-based Morse code (CW) trainer: Koch-style lessons with mastery gating,
 
 Custom keys can be learned under **Settings → Key test & mapping**. Use **External keyer** mode for a Pico or other hardware keyer that forms the elements itself. Use **Straight key** for a hand key; only Straight key mode grades the dah:dit ratio.
 
+## iPhone / Android (home-screen app)
+
+Open https://bphr34k.github.io/cw-trainer/ in Safari (iPhone) or Chrome (Android), then **Share → Add to Home Screen** (Android: **Install app**). It opens full screen like an app and works offline after the first load; progress saved by a home-screen app isn't cleared by Safari's 7-day rule. When a new version is published, the app offers a **Reload**.
+
+Phones have no Web Serial, so the Timing lab and grading from Pico timing are desktop-only (Chrome or Edge). Drills on a phone grade from keyboard events. With the Pico keyer, check **Settings → Key test** first: the Pico sends Left Ctrl, and the log should show its keydown/keyup.
+
 ## Deploying
 
-Only `index.html`, `css/` and `js/` are served. The docs, `firmware/` and the git files stay out of the web folder.
+Only `index.html`, `manifest.webmanifest`, `sw.js`, `css/`, `js/`, `fonts/` and `icons/` are served. The docs, `firmware/` and the git files stay out of the web folder. Fonts are self-hosted, so the page makes no third-party requests.
 
 The Timing lab needs Web Serial, which only works in a secure context: `https://` (e.g. GitHub Pages), `localhost`, or a local file. On a plain `http://` LAN server, every tab works except the Timing lab's Connect button.
 
@@ -59,7 +65,11 @@ js/drills.js        drill engines: groupCopy, charCopy, itemCopy, sendSess
 js/qso.js           QSO and contest exchange generator, missends, call signs
 js/usage.js         practice time per day, streak, break nudge
 js/views/*.js       one file per tab
-js/app.js           nav and routing (load last)
+js/app.js           nav and routing, service worker registration (load last)
+sw.js               offline cache (bump VERSION and update FILES every release)
+manifest.webmanifest  home-screen app name, colors, icons
+fonts/              IBM Plex Sans/Mono (SIL OFL 1.1)
+icons/              app and home-screen icons
 firmware/pico/      CircuitPython firmware for the Pico keyer (not part of the web deploy)
 ```
 
