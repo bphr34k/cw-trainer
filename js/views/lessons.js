@@ -48,7 +48,8 @@ function bindLesson(l,pool,w,c,nm){
   if($('#lwc'))$('#lwc').onclick=()=>itemCopy(wb,{items:shuffle([...c,...nm]),reps:3});
   $('#lwt').onclick=()=>{const pool2=shuffle(w).slice(0,Math.min(S.set.wordN,w.length));itemCopy(wb,{items:pool2,test:true,onDone:s=>{p.word=Math.max(p.word,s);save();check()}})};
   $('#lss').onclick=()=>sendSess(sb,{groups:wlist(w,10),mimic:true,strict:true,ses:l.n});
-  $('#lrun').onclick=()=>{teardown();runSession($('#lrb'),l,pool,w)};}
+  $('#lrun').onclick=()=>{teardown();runSession($('#lrb'),l,pool,w)};
+  if(/-run$/.test(location.hash)){history.replaceState(null,'',`#lesson-${l.n}`);$('#lrun').click();$('#lrb').scrollIntoView({block:'center'})}}
 
 /* ---------- guided session: same drills, in order ---------- */
 function runSession(box,l,pool,w){const p=P(l.n);let k=-1;

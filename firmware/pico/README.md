@@ -35,7 +35,7 @@ When the trainer's **Timing lab** has the data port open, firmware v3 reports, w
 ```
 H CWT fw=4 out=keyed mode=iambic_b wpm=25         hello, sent when the port opens
 E <seq> <pico_us> <K|D|A> <1|0>                   1 = on/closed, 0 = off/open
-L <max_gap_us> <passes_over_2ms> <wpm> <gc_us>   loop report, once a second (v4; gc_us added in v5)
+L <max_gap_us> <passes_over_2ms> <wpm> <gc_us> <hid_us>   loop report, once a second (v4; gc_us v5; hid_us v5.1)
 ```
 
 Keying is unchanged. Serial writes have a 10 ms timeout, so a stalled host can't hold up the keyer.
@@ -52,6 +52,7 @@ If stalls still show up after v5, the next steps are a preallocated buffer for s
 
 ## Versions
 
+- **v5.1**: USB key write time measured, reported (longest per second) and left out of the loop-pause count, so the pause count shows only real stalls.
 - **v5**: microsecond element deadlines (chained), quiet-time garbage collection, loop report deferred while keying, hello re-sent on every port open, GC time in the loop report. Keying and settings unchanged.
 - **v4**: once-a-second loop-time report (longest pause, passes over 2 ms, current WPM). Keying unchanged.
 - **v3**: serial timing port (keyed and paddle edges, µs timestamps); `boot.py` enables the data port without locking anything down.

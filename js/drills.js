@@ -3,6 +3,8 @@
 let cleanup=[];
 let replayFn=null,spaceOk=null;
 const rbtn=id=>`<button id="${id}" title="Replay (spacebar)">↻ Replay (space)</button>`;
+/* toast: a bottom banner that stays until clicked or the user leaves the page */
+function toast(html){document.querySelectorAll('.toast').forEach(t=>t.remove());const t=document.createElement('div');t.className='toast';t.innerHTML=html;t.onclick=()=>t.remove();document.body.appendChild(t);cleanup.push(()=>t.remove())}
 /* GEN bumps on every teardown; engines capture it so late timers from a drill you left never fire */
 let GEN=0;
 function teardown(){GEN++;stopPlay();copyKey=null;replayFn=null;spaceOk=null;D.sink=null;cleanup.forEach(f=>f());cleanup=[]}
@@ -62,16 +64,25 @@ function sendSess(box,{groups,strict=true,mimic=false,o={},onDone,ses}){
   box.innerHTML=`<p class="mute">${mimic?'Listen, then send it back to mimic the sound.':'Send each group.'} ${strict?'A group must be sent without error — otherwise start it again.':''} A group completes as soon as it's right; a pause mid-group is fine. Wrong character? Pause, then resend the group, or send 8 dits to erase.</p>
    <div class="groups" id="sg"></div><div class="live" id="sl"></div><p class="msg" id="sm"></p>
    <div class="row">${mimic?'<button id="sp">Play again</button>':''}<button id="sk">Skip group</button><button id="sx">Finish now</button></div><div id="sr"></div>`;
-  const draw=()=>{$('#sg').innerHTML=groups.map((g,j)=>`<span class="g ${j<i?(res[j]?'ok':'bad'):j===i?'cur':''}">${pretty(g)}</span>`).join('');
+  /* chips are built once and updated in place so a flash animation isn't restarted by every redraw */
+  const draw=()=>{const sg=$('#sg');if(sg.children.length!==groups.length)sg.innerHTML=groups.map(g=>`<span class="g">${pretty(g)}</span>`).join('');
+    [...sg.children].forEach((el,j)=>{el.className=`g ${j<i?(res[j]?'ok':'bad'):j===i?'cur':''} ${el.dataset.f||''}`;el.onanimationend=()=>{delete el.dataset.f;el.classList.remove('fok','fbad')}});
     $('#sl').innerHTML=pretty(buf)||'<span class="mute">…</span>';$('#sl').classList.toggle('err',!!buf&&!groups[i]?.startsWith(buf))};
   const msg=(t,c='')=>{$('#sm').className='msg '+c;$('#sm').textContent=t};
-  const cue=()=>{if(gen===GEN&&mimic&&i<groups.length)play(groups[i],o)};
-  const adv=ok=>{res[i]=ok;i++;first=true;buf='';draw();if(i>=groups.length)finish();else setTimeout(cue,500)};
+  /* mimic: if nothing is keyed within a few seconds after the cue, count it as missed and move on */
+  const cue=()=>{if(gen!==GEN||!mimic||i>=groups.length)return;const k=i;clearTimeout(missT);
+    play(groups[k],o).then(f=>{if(!f||gen!==GEN||i!==k)return;mark0=D.st.marks.length;
+      missT=setTimeout(()=>{if(gen===GEN&&i===k&&!buf&&D.st.marks.length===mark0){msg('Missed: listen and send it back','bad');adv(false)}},3000+groups[k].length*600)})};
+  cleanup.push(()=>clearTimeout(missT));
+  let flagged=false,missT=0,mark0=0;
+  const fl=(j,ok)=>{const el=$('#sg')?.children[j],cls=ok?'fok':'fbad';if(!el)return;el.classList.remove('fok','fbad');void el.offsetWidth;el.dataset.f=cls;el.classList.add(cls);
+    const sl=$('#sl');if(sl){sl.classList.remove('fok','fbad');void sl.offsetWidth;sl.classList.add(cls);sl.onanimationend=()=>sl.classList.remove('fok','fbad')}};
+  const adv=(ok,echoed=ok)=>{clearTimeout(missT);const j=i;res[i]=ok;i++;first=true;buf='';flagged=false;draw();fl(j,echoed);if(i>=groups.length)finish();else setTimeout(cue,500)};
   D.sink=c=>{if(i>=groups.length)return;
-    if(c==='\b'){buf='';msg('Erased — send the group again');return draw()}
+    if(c==='\b'){buf='';flagged=false;msg('Erased — send the group again');return draw()}
     const tg=groups[i];
-    if(c===' '){if(!buf||(tg.startsWith(buf)&&buf.length<tg.length))return;first=false;msg(`You sent ${buf} — ${strict?'start the group again':'moving on'}`,'bad');if(strict){buf='';draw()}else adv(false);return}
-    buf+=c;if(!tg.startsWith(buf)&&tg.startsWith(buf.slice(0,-1)))hitS(tg[buf.length-1],false);if(buf===tg){[...tg].forEach(x=>hitS(x,true));save();msg('✓','ok');adv(first);return}draw()};
+    if(c===' '){if(!buf||(tg.startsWith(buf)&&buf.length<tg.length))return;first=false;msg(`You sent ${buf} — ${strict?'start the group again':'moving on'}`,'bad');if(strict){buf='';flagged=false;draw()}else adv(false);return}
+    buf+=c;clearTimeout(missT);if(!tg.startsWith(buf)&&tg.startsWith(buf.slice(0,-1)))hitS(tg[buf.length-1],false);if(!tg.startsWith(buf)&&!flagged){flagged=true;fl(i,false)}if(buf===tg){[...tg].forEach(x=>hitS(x,true));save();msg('✓','ok');adv(first,true);return}draw()};
   const finish=()=>{D.sink=null;const acc=res.length?res.filter(Boolean).length/groups.length:0;$('#sr').innerHTML=`<h3 style="margin-top:14px">Results</h3><p>${res.filter(Boolean).length} of ${groups.length} groups right on the first try.</p>`+report(D.st,acc);onDone&&onDone(acc)};
   $('#sk').onclick=()=>{if(i<groups.length)adv(false)};$('#sx').onclick=()=>{i=groups.length;draw();finish()};if($('#sp'))$('#sp').onclick=cue;
   draw();cue()}

@@ -1,10 +1,12 @@
 /* CW Trainer: view: warm-ups
    CWA daily warm-ups with listen/send per line. */
-const warmBadge=()=>S.warm===today()?'<span class="badge ok">Today\'s warm-up done</span>':'<span class="badge cur">Not done today</span>';
+const curLesson=()=>Math.min(8,topMastered()+1);
+const nextLink=()=>`<a class="btn-link" href="#lesson-${curLesson()}-run">Continue to Session ${curLesson()} →</a>`;
+const warmBadge=()=>S.warm===today()?`<span class="badge ok">Today's warm-up done</span> ${nextLink()}`:'<span class="badge cur">Not done today</span>';
 const WREQ=['nums','Warm Up-0','Warm Up-1','Warm Up-2','Warm Up-3'];let wdone=new Set();
 function wline(id,toks,label){return `<div class="wl" data-id="${id}"><div class="row" style="justify-content:space-between;align-items:flex-start"><div class="toks mono">${toks.map((g,j)=>`<span class="tk" data-j="${j}"><i class="mk"></i>${pretty(g)}</span>`).join('')}</div>
   <div class="row" style="flex:none"><button data-a="l">${label||'Listen'}</button><button class="pri" data-a="s">Send</button><span class="ck ${wdone.has(id)?'on':''}" title="Done this session">${wdone.has(id)?'☑':'☐'}</span></div></div><div class="wlive" hidden></div></div>`}
-function wcheck(){const w=$('#wd');if(WREQ.every(k=>wdone.has(k))&&S.warm!==today()){S.warm=today();save()}w&&(w.innerHTML=warmBadge())}
+function wcheck(){const w=$('#wd');if(WREQ.every(k=>wdone.has(k))&&S.warm!==today()){S.warm=today();save();toast(`Warm-up done. ${nextLink()}`)}w&&(w.innerHTML=warmBadge())}
 let wact=null;
 function wreset(){if(wact){wact.querySelectorAll('.tk.cur').forEach(x=>x.classList.remove('cur'))}stopPlay();D.sink=null}
 function wmark(row){const id=row.dataset.id;wdone.add(id);const c=row.querySelector('.ck');c.textContent='☑';c.classList.add('on');wcheck()}

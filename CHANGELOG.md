@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.8.0 (2026-12-11)
+
+### Flow
+- Finishing today's warm-up shows a "Continue to Session N" banner (and the same link next to the warm-up badge). It opens the current session and starts its guided session.
+- `#lesson-N-run` opens a session and starts the guided session (used by the link).
+
+### Send drills: instant feedback
+- Each group flashes green when echoed correctly and red when it goes wrong (on the first wrong character), when skipped, or when missed. The live box flashes with it. First-try scoring is unchanged.
+- Listen and send back (and other mimic drills): if nothing is keyed within about 3 s (plus 0.6 s per character) after the cue, the group counts as missed and the drill moves on.
+
+### Firmware v5.1
+- USB key write time (HID press/release) is measured, reported as the longest write per second, and left out of the loop-pause count. With deadline timing those writes don't change element length, so the pause count now shows only real stalls. The Timing lab shows the longest USB key write.
+
 ## v0.7.0 (2026-12-10)
 
 ### Firmware v5 (timing accuracy; keying behavior and settings unchanged)

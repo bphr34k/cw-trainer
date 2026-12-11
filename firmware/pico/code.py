@@ -1,4 +1,4 @@
-# WCARC / K5NCO - Pico CW keyer with local sidetone  (v5)
+# WCARC / K5NCO - Pico CW keyer with local sidetone  (v5.1)
 # Board: Raspberry Pi Pico / Pico H / RP2040 Pico-compatible, CircuitPython 10.x
 # Needs: /lib/adafruit_hid  (Adafruit CircuitPython 10.x library bundle)
 #
@@ -15,6 +15,12 @@
 #     the USB data port, every keyed element edge and every paddle contact edge is
 #     reported with the Pico's own microsecond timestamp. Keying is unchanged.
 #
+# What changed from v5:
+#   - Time spent in USB key writes (HID press/release) is measured, reported as the
+#     longest write per second, and left out of the loop-pause count. With deadline
+#     timing those writes no longer change element length, so the pause count now
+#     shows only real stalls (garbage collection, serial writes).
+#
 # What changed from v4 (timing accuracy; keying behavior and settings unchanged):
 #   - Element and space lengths run against microsecond deadlines, chained off the
 #     previous deadline, instead of millisecond waits (removes the steady 1-2 ms overrun)
@@ -29,7 +35,7 @@
 #
 # Serial protocol (data port, one line per message, \n terminated):
 #   H CWT fw=4 out=<keyed|paddles|none> mode=<keyer mode> wpm=<n>   hello on port open
-#   L <max_gap_us> <passes_over_2ms> <wpm> <last_gc_us>            loop report, every second
+#   L <max_gap_us> <passes_over_2ms> <wpm> <last_gc_us> <max_hid_us>  loop report, every second
 #   E <seq> <pico_us> <ch> <1|0>
 #       ch: K = keyed output (tone/HID key), D = dit paddle, A = dah paddle
 #       1 = on/closed, 0 = off/open
@@ -79,7 +85,7 @@ DEBOUNCE_MS = 5           # straight-key / paddles modes
 # ========================================================
 
 DIT, DAH = 1, 2
-FW = "5"
+FW = "5.1"
 
 
 # ---------------- hardware ----------------
@@ -148,6 +154,8 @@ loop_slow = 0   # passes over 2 ms in this window
 loop_win = 0    # start of the window (us)
 gc_us = 0       # how long the last quiet-time collection took (us)
 gc_last = 0     # when it ran (us)
+hid_pending = 0  # us spent in USB key writes since the last loop pass (not a stall)
+hid_max = 0      # longest single USB key write in this window (us)
 
 
 def out(line):
@@ -179,17 +187,19 @@ def report(ch, on, t_us):
 def loop_tick(t, busy=False):
     """Track the longest pause between loop passes; report it once a second,
     but never while an element or space is being timed (busy)."""
-    global loop_last, loop_max, loop_slow, loop_win
+    global loop_last, loop_max, loop_slow, loop_win, hid_pending, hid_max
     if loop_last:
-        d = t - loop_last
+        d = t - loop_last - hid_pending
         if d > loop_max:
             loop_max = d
         if d > 2000:
             loop_slow += 1
+    hid_pending = 0
     loop_last = t
     if not busy and t - loop_win >= 1_000_000:
         if ser_check():
-            out("L %d %d %d %d" % (loop_max, loop_slow, current_wpm(), gc_us))
+            out("L %d %d %d %d %d" % (loop_max, loop_slow, current_wpm(), gc_us, hid_max))
+        hid_max = 0
         loop_max = 0
         loop_slow = 0
         loop_win = t
@@ -239,10 +249,11 @@ def get_keyboard():
 
 
 def hid(action, key):
-    global kbd
+    global kbd, hid_pending, hid_max
     k = get_keyboard()
     if k is None:
         return
+    t0 = now_us()
     try:
         if action == "press":
             k.press(key)
@@ -250,6 +261,10 @@ def hid(action, key):
             k.release(key)
     except OSError:
         kbd = None  # phone asleep / cable pulled; reconnect on next event
+    dt = now_us() - t0
+    hid_pending += dt
+    if dt > hid_max:
+        hid_max = dt
 
 
 def key_down():
