@@ -31,15 +31,18 @@ const picoOn=()=>!!SER.port&&SER.out==='keyed'&&ext()&&S.set.picoGrade!==false&&
 function picoSync(){const on=picoOn();if(on!==KSRC.pico){KSRC.pico=on;SER.kt0=null;kinfo()}return on}
 function picoEdge(ev){if(ev.s!=='K'||!picoSync())return;const t=ev.us/1000+serBase();
   if(ev.down){SER.kt0=t;clearTimeout(D.tc);clearTimeout(D.tw)}else if(SER.kt0!=null){mark(SER.kt0,t);SER.kt0=null}}
-function serLine(l){let m=/^E (\d+) (\d+) ([KDA]) ([01])$/.exec(l);
+function serLine(l){SER.lines=(SER.lines||0)+1;if(l)SER.lastLine=l.slice(0,80);
+  if(/>>>|CircuitPython|Traceback|code\.py output/.test(l)&&!SER.fw)SER.msg='This looks like the REPL console port. Disconnect and pick the Pico\'s other serial port (the data port).';
+  let m=/^E (\d+) (\d+) ([KDA]) ([01])$/.exec(l);
   if(m){const ev={seq:+m[1],us:+m[2],s:m[3],down:m[4]==='1'};if(SER.seq&&ev.seq>SER.seq+1)SER.drops+=ev.seq-SER.seq-1;SER.seq=ev.seq;serContact(ev);serPair('p',ev);picoEdge(ev);return}
   if((m=/^L (\d+) (\d+) (\d+)$/.exec(l))){SER.loop.push({t:Date.now(),max:+m[1],st:+m[2]});if(SER.loop.length>600)SER.loop.shift();SER.wpm=+m[3];return serDirty()}
   if((m=/^H (.*)$/.exec(l))){SER.fw=m[1];SER.out=(/out=(\w+)/.exec(m[1])||[])[1]||'keyed';SER.mode=(/mode=(\w+)/.exec(m[1])||[])[1]||'';SER.wpm=+((/wpm=(\d+)/.exec(m[1])||[])[1])||SER.wpm;if(SER.wpm&&ext()){D.dit=1200/SER.wpm;D.dah=3*D.dit;D.rec=[]}SER.view=SER.out==='paddles'?'P':'K';serDirty()}}
 async function serConnect(){
   if(!('serial' in navigator)){SER.msg='Web Serial isn\'t available here. Use Chrome or Edge, from the GitHub Pages link or a local file.';return serDirty()}
-  try{SER.port=await navigator.serial.requestPort();await SER.port.open({baudRate:115200})}
+  try{SER.port=await navigator.serial.requestPort();await SER.port.open({baudRate:115200});
+    try{await SER.port.setSignals({dataTerminalReady:true,requestToSend:true})}catch(e){} /* CircuitPython only writes to the data port while DTR is set */}
   catch(e){SER.port=null;SER.msg=/policy|allowed|secure/i.test(e.message)?'This page is blocked from using serial ports here. Open it from GitHub Pages instead.':'Not connected: '+e.message;return serDirty()}
-  Object.assign(SER,{loop:[],wpm:null,mode:'',kt0:null,fw:'',out:'keyed',seq:0,drops:0,q:{},open:{},lastUp:{},msg:'Connected. Waiting for the Pico hello and paddle events.'});serDirty();
+  Object.assign(SER,{lines:0,lastLine:'',loop:[],wpm:null,mode:'',kt0:null,fw:'',out:'keyed',seq:0,drops:0,q:{},open:{},lastUp:{},msg:'Connected. Waiting for the Pico hello and paddle events.'});serDirty();
   const dec=new TextDecoderStream();SER.piped=SER.port.readable.pipeTo(dec.writable).catch(()=>{});SER.reader=dec.readable.getReader();let buf='';
   try{for(;;){const {value,done}=await SER.reader.read();if(done)break;buf+=value;let i;while((i=buf.indexOf('\n'))>=0){serLine(buf.slice(0,i).trim());buf=buf.slice(i+1)}}}catch(e){}
   await serClose('Disconnected.')}
@@ -51,6 +54,7 @@ const f1=v=>v==null?'—':v.toFixed(1);
 const msf=v=>v==null?'—':v.toFixed(1)+' ms';
 function serRender(){const el=$('#serStats');if(!el)return;
   $('#serState').innerHTML=SER.port?`<span class="badge ok">Connected</span> <span class="mute mono" style="font-size:13px">${esc(SER.fw||'no hello yet: is boot.py enabling the data port, and did you pick the data port (not the console)?')}</span>`:'<span class="badge">Not connected</span>';
+  if(SER.port)$('#serState').insertAdjacentHTML('beforeend',`<div class="mute mono" style="font-size:12px;margin-top:4px">${SER.lines||0} lines received${SER.lastLine?` · last: ${esc(SER.lastLine)}`:''}</div>`);
   $('#serMsg').textContent=SER.msg;$('#serGo').textContent=SER.port?'Disconnect':'Connect Pico';
   const b=serBase(),lat=SER.pairs.slice(-500).map(p=>p.d-b);
   const rows=SER.rows.filter(r=>SER.view==='K'?r.s==='K':r.s!=='K').slice(-200).map(r=>({...r,hid:(SER.bySeq[r.useq]!=null&&SER.bySeq[r.dseq]!=null)?SER.bySeq[r.useq]-SER.bySeq[r.dseq]:null}));
