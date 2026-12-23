@@ -2,8 +2,9 @@
 // Content and pass marks follow the web trainer (js/data.js, js/core.js defaults):
 // character test 90 %, word test 70 %, playback 20 wpm characters at 15 wpm effective.
 //
-// Controls everywhere: hold the knob 1 s = menu. In the drills: click = play it again,
-// turn = skip ahead (in a lesson, to the next step).
+// Controls: hold the knob 1 s = back one level (from the keyer, back = the menu). Lists: turn to move
+// (wraps around), click to choose. Settings: click to edit a value, turn to change it, click to finish.
+// In the drills: click = play it again, turn = skip ahead (in a lesson, to the next step).
 #include "app.h"
 #include "store.h"
 #include "content.h"
@@ -13,6 +14,7 @@ enum Mode { M_MENU, M_KEYER, M_SETTINGS, M_CALL, M_PICK, M_LESSON, M_ECHO, M_WAR
 static Mode s_mode = M_KEYER;
 static uint32_t rnd(uint32_t n) { return n ? rp2040.hwrand32() % n : 0; }
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+static int wrapi(int v, int n) { return ((v % n) + n) % n; }
 
 // ---------------------------------------------------------------- progress helpers
 static int topMastered() { int t = 0; for (int n = 1; n <= 8; n++) if (g_prog.mastered[n]) t = n; return t; }
@@ -136,7 +138,8 @@ static void echoDrawBody() {  // rows 1-5
 }
 
 // ---------------------------------------------------------------- menu
-static const char *const MENU[] = {"Keyer", "Lessons", "Listen & send", "Warm-up", "Settings"};
+static const char *const MENU[] = {"Keyer", "Warm-up", "Lessons", "Listen & send", "Settings"};
+static const int MENU_N = 5;
 static int s_menu = 0;
 
 // ---------------------------------------------------------------- keyer screen
@@ -154,6 +157,7 @@ enum Item { I_WPM, I_MODE, I_CALL, I_HEAD, I_SIZE, I_CLEAR, I_CWPM, I_EWPM, I_TO
 static const char *const CLRTXT[] = {"Off", "15s", "30s", "60s"};
 static const uint32_t CLRMS[] = {0, 15000, 30000, 60000};
 static int s_item = 0;
+static bool s_edit = false;  // settings: value being changed
 static const char *modeTxt(uint8_t m) { return m == IAMBIC_A ? "Iambic A" : m == STRAIGHT ? "Straight" : "Iambic B"; }
 static const char *modeShort(uint8_t m) { return m == IAMBIC_A ? "IamA" : m == STRAIGHT ? "Str" : "IamB"; }
 static const char *outTxt(uint8_t o) { return o == OUT_KEYED ? "Keyed" : o == OUT_PADDLES ? "Paddles" : "None"; }
@@ -234,7 +238,7 @@ static void callDraw() {
   scrRow(4, false, "%s", cur);
   scrRow(5, false, "Click: next");
   scrRow(6, false, "Click at end: OK");
-  scrRow(7, false, "Hold: menu");
+  scrRow(7, false, "Hold: save, back");
 }
 
 // ---------------------------------------------------------------- lessons
@@ -316,7 +320,7 @@ static void lessonDraw() {
     scrRow(4, false, "");
     scrRow(5, false, m && R.n < 8 ? "Next: session %d" : "", R.n + 1);
     scrRow(6, false, "Click: lessons");
-    scrRow(7, false, "Hold: menu");
+    scrRow(7, false, "Hold: back");
     return;
   }
   if (R.step == S_INTRO) scrRow(0, false, "S%d New %d/%d", R.n, R.introChar + 1, (int)strlen(LESSONS[R.n - 1].chars));
@@ -401,7 +405,7 @@ static void warmDraw() {
     scrRow(1, false, "%d/%d first try", s_wOk, s_wTot);
     for (int r = 2; r < 6; r++) scrRow(r, false, "");
     scrRow(6, false, "Click: session %d", curLesson());
-    scrRow(7, false, "Hold: menu");
+    scrRow(7, false, "Hold: back");
     return;
   }
   scrRow(0, false, "Warm-up %d/%d", s_wLine + 1, WARMUP_LINES);
@@ -421,23 +425,29 @@ void appOnChar(char c) {
 }
 
 void appService(const Input &in) {
-  if (in.hold) {
+  if (in.hold) {  // back one level
     if (g_play.state == PLAY_BUSY || g_play.state == PLAY_REQ) g_play.state = PLAY_STOP;
     E.st = E_IDLE;
-    if (s_mode == M_CALL) callSave();
-    s_mode = M_MENU;
+    switch (s_mode) {
+      case M_CALL: callSave(); s_mode = M_SETTINGS; break;
+      case M_LESSON: s_mode = M_PICK; break;
+      case M_MENU: s_mode = M_KEYER; break;
+      case M_KEYER: s_menu = 0; s_mode = M_MENU; break;
+      default: s_mode = M_MENU; break;
+    }
+    s_edit = false;
     return;
   }
   switch (s_mode) {
     case M_MENU:
-      if (in.turn) s_menu = clampi(s_menu + in.turn, 0, 4);
+      if (in.turn) s_menu = wrapi(s_menu + in.turn, MENU_N);
       if (in.click) {
         switch (s_menu) {
           case 0: s_mode = M_KEYER; break;
-          case 1: s_pick = curLesson(); s_mode = M_PICK; break;
-          case 2: s_mode = M_ECHO; freeStart(); break;
-          case 3: s_mode = M_WARM; warmStart(); break;
-          case 4: s_mode = M_SETTINGS; break;
+          case 1: s_mode = M_WARM; warmStart(); break;
+          case 2: s_pick = curLesson(); s_mode = M_PICK; break;
+          case 3: s_mode = M_ECHO; freeStart(); break;
+          case 4: s_mode = M_SETTINGS; s_edit = false; break;
         }
       }
       break;
@@ -447,15 +457,15 @@ void appService(const Input &in) {
       if (g_set.autoClr && s_ntext && millis() - s_lastCharMs > CLRMS[g_set.autoClr]) { s_ntext = 0; s_text[0] = 0; }
       break;
     case M_SETTINGS:
-      if (in.turn) adjust(s_item, in.turn);
+      if (in.turn) { if (s_edit) adjust(s_item, in.turn); else s_item = wrapi(s_item + in.turn, I_COUNT); }
       if (in.click) {
-        if (s_item == I_CALL) { callBegin(); s_mode = M_CALL; s_item = I_HEAD; }
-        else s_item = (s_item + 1) % I_COUNT;
+        if (s_item == I_CALL) { callBegin(); s_mode = M_CALL; }
+        else s_edit = !s_edit;
       }
       break;
     case M_CALL: callService(in); break;
     case M_PICK:
-      if (in.turn) s_pick = clampi(s_pick + in.turn, 1, 8);
+      if (in.turn) s_pick = wrapi(s_pick - 1 + in.turn, 8) + 1;
       if (in.click && unlocked(s_pick)) { lessonStart(s_pick); s_mode = M_LESSON; }
       break;
     case M_LESSON: lessonService(in); break;
@@ -504,9 +514,13 @@ void appDraw() {
     case M_SETTINGS: {
       scrBig(nullptr);
       scrRow(0, false, "Settings");
-      scrRow(1, false, "Click next/turn");
+      scrRow(1, false, s_edit ? "Turn: change" : s_item == I_CALL ? "Click: enter" : "Click: edit");
       int first = clampi(s_item - 2, 0, I_COUNT - 6);
-      for (int i = 0; i < 6; i++) { itemLine(first + i, b); scrRow(2 + i, first + i == s_item, "%s", b); }
+      for (int i = 0; i < 6; i++) {
+        int it = first + i;
+        itemLine(it, b);
+        scrRow(2 + i, it == s_item, "%c%s", it == s_item && s_edit ? '>' : ' ', b);
+      }
       break;
     }
     case M_CALL: callDraw(); break;

@@ -61,15 +61,17 @@ If rev1 misses any of these, fix it before adding features.
 
 ## Using it
 
-**Knob, everywhere:** hold it for 1 s to get the menu. Turn and click to choose.
+**Knob:** hold 1 s = back one level (from the keyer, hold opens the menu; from the menu, hold returns to the keyer).
+In lists, turn to move (the list wraps around) and click to choose. In Settings, click a setting to edit it
+(marked `>`), turn to change the value, click again to finish.
 
 | Menu | What it does | Turn | Click |
 |---|---|---|---|
 | Keyer | Plain keyer; decoded text on screen | Key speed | Clear the text |
+| Warm-up | CWA Everyday Send Code: send what's shown | Skip ahead | Hear it |
 | Lessons | K5LN Koch sessions 1-8 | Pick a session | Start (open sessions only) |
 | Listen & send | Hear a character, group or word and send it back, endless | Chars / Groups / Words | Hear it again |
-| Warm-up | CWA Everyday Send Code: send what's shown | Skip ahead | Hear it |
-| Settings | Everything below | Change the value | Next setting |
+| Settings | Everything below | Move / change while editing | Edit / done |
 
 **A lesson** runs: new characters (echo each twice), 20 characters, 5 four-character groups,
 10 words, then calls and numbers when the session has them. In a lesson, turning the knob skips to the next step.
@@ -86,7 +88,7 @@ to your first key. Characters you miss come up more often. Press the paddle duri
 ## Settings
 
 Key speed 10-40 wpm · Mode (Iambic B / A, Straight) · Call (click to enter: send it with the paddle,
-or turn to dial each letter, click for the next letter, click past the end to save) · Top line
+or turn to dial each letter, click for the next letter, click past the end or hold to save) · Top line
 (Call = your callsign in double size on the keyer screen, or Status) · Text (Small 4x16 / Large 3x8
 on the keyer screen) · Auto clear (Off / 15 / 30 / 60 s) · Copy char and Copy eff (trainer playback
 speed, Farnsworth; default 20/15) · Tone 400-1000 Hz · Volume 1-50 % · Sidetone · Swap pad ·
