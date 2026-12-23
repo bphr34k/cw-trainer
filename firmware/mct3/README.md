@@ -78,9 +78,17 @@ In lists, turn to move (the list wraps around) and click to choose. In Settings,
 A session counts as mastered at 90 % on characters and 70 % on words (first try only), which opens the next one.
 Progress is saved.
 
-**Listen and send back:** the answer stays hidden until you've sent it. A miss replays once; a second
-miss shows the answer and moves on. "OK 640ms" is your response time from the end of the playback
-to your first key. Characters you miss come up more often. Press the paddle during playback to cut it short.
+**Listen and send back (and lessons):** the answer stays hidden until you've sent it. Pauses never count
+against you: an answer is graded only when it's complete or a character is wrong. A first miss replays it;
+after a second miss the answer shows and you send it correctly to move on. Only first-try answers count
+toward the score and mastery. "OK 640ms" is your response time from the end of the playback to your first key.
+Characters you miss come up more often. Press the paddle during playback to cut it short.
+
+**Warm-up:** no clock and no word spaces. The character it wants shows large, the group below with a
+cursor. In a repeated group (11111, EEEEE) a wrong character starts the count over; in a mixed group
+(ABCDEF, words) it holds your place until you send the right one. A finished group moves on by itself.
+
+**HH** (7 or more dits, the error sign) starts the current item or group over, with no penalty.
 
 **Prosigns** show as the web trainer's stand-ins: `+` AR, `=` BT, `*` SK, `&` AS, `~` BK, `(` KN.
 `_` on the keyer screen means the decoder didn't recognise the character.

@@ -97,7 +97,8 @@ static void echoResult(bool ok) {
 static void echoChar(char c) {
   if (E.st == E_PLAY) E.st = E_WAIT;  // the operator cut the playback short with the paddle
   if (E.st != E_WAIT) return;
-  if (c == ' ') { if (E.ng) echoResult(!strcmp(E.got, E.item)); return; }
+  if (c == ' ') return;                              // pauses never grade
+  if (c == '^') { E.ng = 0; E.got[0] = 0; return; }  // HH: start this item over, no penalty
   if (E.ng == 0) E.rtMs = (uint32_t)((uiLetterStart() > E.playEnd ? uiLetterStart() - E.playEnd : 0) / 1000);
   if (E.ng < 23) { E.got[E.ng++] = c; E.got[E.ng] = 0; }
   int len = strlen(E.item);
@@ -116,22 +117,23 @@ static bool echoService(const Input &in) {
   }
   if (in.click && E.st != E_RESULT && E.ng == 0) echoPlay();
   if (E.st == E_RESULT) {
-    uint32_t wait = E.lastOk ? 700 : (E.tries >= 2 ? 1800 : 900);
+    uint32_t wait = E.lastOk ? 700 : (E.tries == 2 ? 1500 : 900);
     if (millis() - E.resultAt >= wait) {
-      if (E.lastOk || E.tries >= 2) { E.st = E_IDLE; E.done = true; return true; }
-      E.ng = 0; E.got[0] = 0; E.st = E_WAIT;  // try again
+      if (E.lastOk) { E.st = E_IDLE; E.done = true; return true; }
+      E.ng = 0; E.got[0] = 0; E.st = E_WAIT;  // try again until it's right (after 2 misses the answer shows)
       if (E.autoPlay) echoPlay();
     }
   }
   return false;
 }
-static void echoDrawBody() {  // rows 1-5
-  bool reveal = !E.hide || (E.st == E_RESULT && (E.lastOk || E.tries >= 2));  // a retry stays hidden
+static void echoDrawBody() {  // rows 1-4
+  bool reveal = !E.hide || E.tries >= 2 || (E.st == E_RESULT && E.lastOk);  // a first retry stays hidden
   if (E.st == E_PLAY) scrRow(1, false, "Listen...");
+  else if (E.st == E_WAIT && E.tries >= 2) scrRow(1, true, E.ng ? "Sending..." : "Send it");
   else if (E.st == E_WAIT) scrRow(1, false, E.ng ? "Sending..." : "Your turn");
-  else if (E.st == E_RESULT && E.lastOk) scrRow(1, false, E.rtMs && E.rtMs < 9999 ? "OK  %lums" : "OK", (unsigned long)E.rtMs);
-  else if (E.st == E_RESULT && E.tries < 2) scrRow(1, true, "Again");
-  else scrRow(1, true, "Was: %s", E.item);
+  else if (E.lastOk) scrRow(1, false, E.rtMs && E.rtMs < 9999 && E.tries == 0 ? "OK  %lums" : "OK", (unsigned long)E.rtMs);
+  else if (E.tries < 2) scrRow(1, true, "Again");
+  else scrRow(1, true, "It was:");
   if (strlen(E.item) <= 8) { scrBig(reveal ? E.item : "?"); }
   else { scrBig(nullptr); scrRow(2, false, "%s", reveal ? E.item : "?"); scrRow(3, false, ""); }
   scrRow(4, false, "Sent: %s", E.got);
@@ -382,35 +384,72 @@ static void freeDraw() {
   scrRow(7, false, "Turn: %s", KIND[(s_kind + 1) % 3]);
 }
 
-// ---------------------------------------------------------------- warm-up (send the shown text; click to hear it)
-static int s_wLine = 0, s_wTok = 0, s_wTot = 0, s_wOk = 0;
-static bool s_wDone = false;
+// ---------------------------------------------------------------- warm-up (sending practice, no clock)
+// Word spaces are ignored: it just watches the characters. Repeated groups (11111, EEEEE) count
+// correct characters and a wrong one resets the count. Mixed groups (ABCDEF, words) hold your place
+// until the right character comes. HH (7+ dits) restarts the group. A finished group moves on by itself.
+static int s_wLine = 0, s_wTok = 0, s_wPos = 0, s_wClean = 0, s_wGroups = 0;
+static bool s_wDone = false, s_wErr = false, s_wSame = false, s_wErrGroup = false;
+static char s_wItem[24];
+static uint32_t s_wAt = 0;  // when the group was finished (0 = in progress)
 static void warmItem() {
   loadToks(WARMUP[s_wLine], nullptr);
-  if (s_wTok >= s_ntok) { s_wLine++; s_wTok = 0; if (s_wLine >= WARMUP_LINES) { s_wDone = true; E.st = E_IDLE; return; } loadToks(WARMUP[s_wLine], nullptr); }
-  echoBegin(s_toks[s_wTok], false, false);
+  while (s_wTok >= s_ntok) {
+    s_wLine++; s_wTok = 0;
+    if (s_wLine >= WARMUP_LINES) { s_wDone = true; return; }
+    loadToks(WARMUP[s_wLine], nullptr);
+  }
+  strncpy(s_wItem, s_toks[s_wTok], 23); s_wItem[23] = 0;
+  s_wSame = true;
+  for (int i = 1; s_wItem[i]; i++) if (s_wItem[i] != s_wItem[0]) s_wSame = false;
+  s_wPos = 0; s_wErr = false; s_wErrGroup = false; s_wAt = 0;
 }
-static void warmStart() { s_wLine = s_wTok = s_wTot = s_wOk = 0; s_wDone = false; warmItem(); }
+static void warmStart() { s_wLine = s_wTok = s_wClean = s_wGroups = 0; s_wDone = false; warmItem(); }
+static void warmNext() { s_wTok++; warmItem(); }
+static void warmChar(char c) {
+  if (s_wDone || s_wAt || c == ' ') return;
+  if (c == '^') { s_wPos = 0; s_wErr = false; return; }
+  if (c == s_wItem[s_wPos]) {
+    s_wErr = false;
+    if (!s_wItem[++s_wPos]) { s_wGroups++; if (!s_wErrGroup) s_wClean++; s_wAt = millis() | 1; }
+  } else {
+    s_wErr = true; s_wErrGroup = true;
+    if (s_wSame) s_wPos = 0;  // repeated group: count starts over
+  }
+}
+static void warmPlay() {
+  if (g_play.state != PLAY_IDLE || uiKeyBusy()) return;
+  strncpy(g_play.text, s_wItem, sizeof g_play.text - 1);
+  g_play.cwpm = g_set.cwpm; g_play.ewpm = g_set.ewpm;
+  __dmb();
+  g_play.state = PLAY_REQ;
+}
 static void warmService(const Input &in) {
   if (s_wDone) { if (in.click) { lessonStart(curLesson()); s_mode = M_LESSON; } return; }
-  if (in.turn > 0) { s_wTok++; warmItem(); return; }
-  if (!echoService(in)) return;
-  s_wTot++; if (E.firstOk) s_wOk++;
-  s_wTok++; warmItem();
+  if (in.turn > 0) { warmNext(); return; }
+  if (in.click) warmPlay();
+  if (s_wAt && millis() - s_wAt > 600) warmNext();
 }
 static void warmDraw() {
   if (s_wDone) {
-    scrBig(nullptr);
     scrRow(0, false, "Warm-up done");
-    scrRow(1, false, "%d/%d first try", s_wOk, s_wTot);
+    scrRow(1, false, "%d/%d clean", s_wClean, s_wGroups);
     for (int r = 2; r < 6; r++) scrRow(r, false, "");
     scrRow(6, false, "Click: session %d", curLesson());
     scrRow(7, false, "Hold: back");
     return;
   }
+  int n = strlen(s_wItem);
   scrRow(0, false, "Warm-up %d/%d", s_wLine + 1, WARMUP_LINES);
-  echoDrawBody();
-  scrRow(5, false, "Send what's shown");
+  if (s_wAt) scrRow(1, false, "Good!");
+  else if (s_wErr) scrRow(1, true, s_wSame ? "Again from 0" : "Try again");
+  else scrRow(1, false, "Send it   %d/%d", s_wPos, n);
+  char big[2] = {s_wAt ? ' ' : s_wItem[s_wPos], 0};
+  scrBig(s_wAt ? "OK" : big);
+  scrRow(4, false, "%s", s_wItem);
+  char cur[17]; memset(cur, ' ', 16); cur[16] = 0;
+  if (!s_wAt && s_wPos < 16) cur[s_wPos] = '^';
+  scrRow(5, false, "%s", cur);
   scrRow(6, false, "Click: hear it");
   scrRow(7, false, "Turn: skip");
 }
@@ -421,7 +460,8 @@ void appSetup() {}
 void appOnChar(char c) {
   if (s_mode == M_KEYER) keyerChar(c == '#' ? '_' : c);  // '_' = not a Morse character
   else if (s_mode == M_CALL) callChar(c);
-  else if (s_mode == M_LESSON || s_mode == M_ECHO || s_mode == M_WARM) echoChar(c);
+  else if (s_mode == M_WARM) warmChar(c);
+  else if (s_mode == M_LESSON || s_mode == M_ECHO) echoChar(c);
 }
 
 void appService(const Input &in) {

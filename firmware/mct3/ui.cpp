@@ -120,6 +120,7 @@ static void endLetter() {
   if (!s_nsym) return;
   s_sym[s_nsym] = 0;
   char c = morseChar(s_sym);
+  if (!c && s_nsym >= 7 && !strchr(s_sym, '-')) c = '^';  // 7+ dits = HH, the error sign
   s_nsym = 0; s_wordDone = false;
   appOnChar(c ? c : '#');  // '#' = not a Morse character
 }
