@@ -6,7 +6,7 @@
 #include <string.h>
 
 Progress g_prog;
-constexpr int PROG_ADDR = 64;
+constexpr int PROG_ADDR = 64;  // progress (about 40 bytes) sits after the settings
 
 static void defaults(Settings &s) {
   memset(&s, 0, sizeof s);

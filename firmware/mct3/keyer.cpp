@@ -5,6 +5,7 @@
 #include "config.h"
 #include "keyer.h"
 #include "morse.h"
+#include <string.h>
 #include <hardware/pwm.h>
 #include <hardware/gpio.h>
 #include <hardware/clocks.h>
@@ -124,6 +125,9 @@ static void runPlayback() {
     }
   }
   toneRaw(false);
+  int len = strlen(g_play.text);
+  if (ok && len && g_play.text[len - 1] == ' ') ok = playWait(t);  // trailing space: wait out the word gap
+  g_play.aborted = !ok;
   g_play.endUs = time_us_64();
   g_play.pos = -1;
   g_play.state = PLAY_IDLE;

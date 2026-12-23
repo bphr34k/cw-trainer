@@ -62,13 +62,15 @@ struct PlayReq {
   volatile int16_t pos;      // index of the character being played
   volatile uint64_t endUs;   // when playback finished or was stopped
   volatile uint32_t doneSeq; // +1 each time a playback ends
+  volatile uint8_t aborted;  // last playback was cut short (paddle or stop request)
 };
 extern PlayReq g_play;
 
 // Lesson progress, saved with the settings.
 struct Progress {
   uint16_t magic;
-  uint8_t charPct[9], wordPct[9], mastered[9];  // index 1..8
+  uint8_t charPct[9], wordPct[9], callPct[9], mastered[9];  // index 0 = numbers session, 1..8 = K5LN sessions
+  uint8_t warmLevel;                                       // 0..8 = up to that session, 9 = full CWA
 };
 extern Progress g_prog;
-constexpr uint16_t PROGRESS_MAGIC = 0x5052;
+constexpr uint16_t PROGRESS_MAGIC = 0x5053;

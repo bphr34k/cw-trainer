@@ -68,15 +68,22 @@ In lists, turn to move (the list wraps around) and click to choose. In Settings,
 | Menu | What it does | Turn | Click |
 |---|---|---|---|
 | Keyer | Plain keyer; decoded text on screen | Key speed | Clear the text |
-| Warm-up | CWA Everyday Send Code: send what's shown | Skip ahead | Hear it |
-| Lessons | K5LN Koch sessions 1-8 | Pick a session | Start (open sessions only) |
+| Lessons | Session 0 (numbers), then K5LN Koch sessions 1-8, all open | Pick a session | Start |
 | Listen & send | Hear a character, group or word and send it back, endless | Chars / Groups / Words | Hear it again |
+| Warm-up | Pick a level, then send what's shown | Level (S0-S8, Full) | Start |
 | Settings | Everything below | Move / change while editing | Edit / done |
 
-**A lesson** runs: new characters (echo each twice), 20 characters, 5 four-character groups,
-10 words, then calls and numbers when the session has them. In a lesson, turning the knob skips to the next step.
-A session counts as mastered at 90 % on characters and 70 % on words (first try only), which opens the next one.
-Progress is saved.
+**Every lesson opens with a numbers listen:** 1 to 0 and back to 1, each digit 10 times, at 30 wpm
+characters with 22 wpm spacing (about 3.6 minutes), the digit shown large. Listen only; click skips it.
+
+**Session 0 (numbers):** the listen, then send each digit 5 times (warm-up style, a mistake resets the
+count), a 20-digit drill (pass 80 %), then whole-number groups. Decimals and punctuation wait for their
+lessons (period in session 3, ? in 4, / in 5, comma in 7).
+
+**Sessions 1-8** run: numbers listen, new characters (send each back twice), 20 characters, 5 four-character
+groups, 10 words, then calls and numbers. Mastery: 90 % characters and 70 % words, first try only.
+Calls and numbers get their own score and never decide mastery. All sessions stay open; mastery is
+shown on the list. In a lesson, turning the knob skips to the next step.
 
 **Listen and send back (and lessons):** the answer stays hidden until you've sent it. Pauses never count
 against you: an answer is graded only when it's complete or a character is wrong. A first miss replays it;
@@ -84,9 +91,11 @@ after a second miss the answer shows and you send it correctly to move on. Only 
 toward the score and mastery. "OK 640ms" is your response time from the end of the playback to your first key.
 Characters you miss come up more often. Press the paddle during playback to cut it short.
 
-**Warm-up:** no clock and no word spaces. The character it wants shows large, the group below with a
-cursor. In a repeated group (11111, EEEEE) a wrong character starts the count over; in a mixed group
-(ABCDEF, words) it holds your place until you send the right one. A finished group moves on by itself.
+**Warm-up:** one warm-up, scaled to a level you pick (it remembers your choice). Level S0-S8 = 1 to 0,
+then a 5-group of each letter learned up to that session, then a line of those letters mixed. Full = the
+whole CW Academy Everyday Send Code, always available. No clock and no word spaces: the character it
+wants shows large, the group below with a cursor. In a repeated group (11111, EEEEE) a wrong character
+starts the count over; in a mixed group it holds your place. A finished group moves on by itself.
 
 **HH** (7 or more dits, the error sign) starts the current item or group over, with no penalty.
 
@@ -95,7 +104,7 @@ cursor. In a repeated group (11111, EEEEE) a wrong character starts the count ov
 
 ## Settings
 
-Key speed 10-40 wpm · Mode (Iambic B / A, Straight) · Call (click to enter: send it with the paddle,
+Key speed 10-40 wpm · Reset progress (click, turn to YES, click; clears lesson scores and mastery, keeps settings) · Mode (Iambic B / A, Straight) · Call (click to enter: send it with the paddle,
 or turn to dial each letter, click for the next letter, click past the end or hold to save) · Top line
 (Call = your callsign in double size on the keyer screen, or Status) · Text (Small 4x16 / Large 3x8
 on the keyer screen) · Auto clear (Off / 15 / 30 / 60 s) · Copy char and Copy eff (trainer playback
