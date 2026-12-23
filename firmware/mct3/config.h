@@ -3,7 +3,7 @@
 #include <Arduino.h>
 #include <pico/util/queue.h>
 
-#define FW_VERSION "mct3-r1"
+#define FW_VERSION "mct3-r2"
 
 // ---- pins (RP2040-Zero, see WIRING.md) ----
 constexpr uint8_t PIN_DIT    = 14;  // jack TIP   (dit paddle)
@@ -32,10 +32,15 @@ struct Settings {
   uint8_t  output;     // OutMode
   uint16_t toneHz;     // 400..1000
   uint8_t  volPct;     // PWM duty %, 1..50
-  uint8_t  rsv;
+  uint8_t  cwpm;       // trainer playback character speed, 10..40
+  uint8_t  ewpm;       // trainer playback effective (Farnsworth) speed, 5..cwpm
+  uint8_t  bigText;    // keyer screen: 0 = 4 lines x 16, 1 = 3 lines x 8 double size
+  uint8_t  autoClr;    // keyer screen auto clear: 0 off, 1 = 15 s, 2 = 30 s, 3 = 60 s
+  uint8_t  showCall;   // keyer screen top line: 1 = callsign (double size), 0 = status
+  char     call[11];   // operator callsign, A-Z 0-9 /
 };
 extern volatile Settings g_set;
-constexpr uint16_t SETTINGS_MAGIC = 0x4D33;
+constexpr uint16_t SETTINGS_MAGIC = 0x4D35;
 
 // One timing event from the keyer core, stamped with the microsecond clock.
 struct KeyEvent { uint64_t t; uint8_t ch; uint8_t on; };  // ch: 'K' keyed, 'D' dit paddle, 'A' dah paddle
@@ -46,3 +51,24 @@ extern volatile uint32_t g_drops;
 struct LoopReport { volatile uint32_t maxGap, slow, seq; };
 extern LoopReport g_rep;
 extern volatile bool g_keyerIdle;
+
+// Trainer playback: core 0 fills text, then sets state = PLAY_REQ; core 1 plays it on the buzzer
+// with Farnsworth spacing (no keyboard output, no K events). A paddle press stops it.
+enum PlayState : uint8_t { PLAY_IDLE = 0, PLAY_REQ = 1, PLAY_BUSY = 2, PLAY_STOP = 3 };
+struct PlayReq {
+  char text[96];
+  volatile uint8_t cwpm, ewpm;
+  volatile uint8_t state;
+  volatile int16_t pos;      // index of the character being played
+  volatile uint64_t endUs;   // when playback finished or was stopped
+  volatile uint32_t doneSeq; // +1 each time a playback ends
+};
+extern PlayReq g_play;
+
+// Lesson progress, saved with the settings.
+struct Progress {
+  uint16_t magic;
+  uint8_t charPct[9], wordPct[9], mastered[9];  // index 1..8
+};
+extern Progress g_prog;
+constexpr uint16_t PROGRESS_MAGIC = 0x5052;

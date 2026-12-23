@@ -33,7 +33,7 @@ void linkSetup() {
 void linkService() {
   bool open = (bool)Serial;  // true while the host holds DTR (the Timing lab sets it)
   if (open && !s_open)
-    Serial.printf("H CWT fw=%s out=%s mode=%s wpm=%u\n", FW_VERSION, outName(g_set.output), modeName(g_set.mode), g_set.wpm);
+    Serial.printf("H CWT fw=%s out=%s mode=%s wpm=%u oled=%s\n", FW_VERSION, outName(g_set.output), modeName(g_set.mode), g_set.wpm, uiOledOk() ? "yes" : "no");
   s_open = open;
 
   // Keyer events lost to a full queue show up as a gap in seq, which the Timing lab counts as drops.

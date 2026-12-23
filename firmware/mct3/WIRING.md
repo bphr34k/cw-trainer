@@ -103,3 +103,21 @@ The top 16 pixel rows show in yellow, and the firmware puts the status line ther
 3. Plug in USB. The screen shows `MCT3 25wpm IamB` in the yellow band. If the screen is blank, swap SDA and SCL. The firmware runs fine with no screen attached.
 4. Squeeze the paddle: you should hear sidetone, see letters decoded at the bottom, and see the `D`/`A` indicators light on row 2.
 5. Turn the knob to change speed. Click to step through the settings. Hold for 1 second to go back to Speed. Settings save themselves 3 seconds after your last change.
+
+## 6. Ribbon color plan (one 10-color set per build)
+
+The 40-wire ribbon repeats ten colors (black, white, grey, purple, blue, green, yellow, orange, red, brown), which is enough for four builds at one set each. A set covers a build because the ribbon carries **signals only**. All power and ground go through the two 1-to-4 splitters, plugged straight onto the module pins:
+
+- **3V3 splitter:** input on the board's 3V3 pin; outputs to OLED VCC, encoder +, and buzzer VCC (one output spare).
+- **GND splitter:** input on the board's GND pin; outputs to OLED GND, encoder GND, buzzer GND, and jack SLEEVE.
+
+| Group | Colors | Color → pin |
+|---|---|---|
+| Jack | black, white, grey, purple | white → TIP (GP14) · grey → RING1 (GP15) · black and purple unused (fold back) |
+| OLED | blue, green | blue → SDA (GP4) · green → SCL (GP5) |
+| Encoder | yellow, orange, red | yellow → CLK (GP8) · orange → DT (GP3) · red → SW (GP6) |
+| Buzzer | brown | brown → I/O (GP7) |
+
+Board top row, left to right: GP3 orange · GP4 blue · GP5 green · GP6 red · GP7 brown · GP8 yellow.
+Red is a signal here, not power: the power runs only on the splitter leads.
+Blue for SDA matches the Qwiic/STEMMA QT I2C color.

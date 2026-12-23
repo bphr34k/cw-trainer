@@ -4,6 +4,7 @@
 // and continuous sending chains each element from the previous deadline.
 #include "config.h"
 #include "keyer.h"
+#include "morse.h"
 #include <hardware/pwm.h>
 #include <hardware/gpio.h>
 #include <hardware/clocks.h>
@@ -12,6 +13,7 @@ queue_t g_evq;
 volatile uint32_t g_drops = 0;
 LoopReport g_rep = {0, 0, 0};
 volatile bool g_keyerIdle = true;
+PlayReq g_play;
 
 static uint s_slice, s_chan;
 static uint32_t s_wrap = 0;
@@ -23,6 +25,13 @@ static void __not_in_flash_func(toneLevel)(bool on) {
   uint32_t duty = (s_wrap + 1) * g_set.volPct / 100;
   bool st = on && g_set.sidetone && g_set.output != OUT_PADDLES;
   uint32_t lvl = g_set.activeLow ? (st ? (s_wrap + 1 - duty) : (s_wrap + 1)) : (st ? duty : 0);
+  pwm_set_chan_level(s_slice, s_chan, lvl);
+}
+
+// Trainer playback tone: always audible (ignores the sidetone and USB-output settings).
+static void __not_in_flash_func(toneRaw)(bool on) {
+  uint32_t duty = (s_wrap + 1) * g_set.volPct / 100;
+  uint32_t lvl = g_set.activeLow ? (on ? (s_wrap + 1 - duty) : (s_wrap + 1)) : (on ? duty : 0);
   pwm_set_chan_level(s_slice, s_chan, lvl);
 }
 
@@ -73,6 +82,53 @@ static void __not_in_flash_func(keyDown)() { uint64_t t = time_us_64(); toneLeve
 static void __not_in_flash_func(keyUp)()   { uint64_t t = time_us_64(); toneLevel(false); push('K', false, t); }
 
 enum { DIT = 0, DAH = 1, NONE = -1 };
+
+// ---- trainer playback (Farnsworth timing, same formula as the web trainer's audio.js) ----
+static bool __not_in_flash_func(playWait)(uint64_t deadline) {
+  for (;;) {
+    uint64_t t = time_us_64();
+    if (t >= deadline) return true;
+    poll(t, true);
+    if (rawDit() || rawDah() || g_play.state == PLAY_STOP) return false;  // paddle or stop request ends playback
+  }
+}
+
+static void runPlayback() {
+  g_play.state = PLAY_BUSY;
+  g_keyerIdle = false;
+  uint32_t cw = g_play.cwpm, ew = g_play.ewpm;
+  if (cw < 5) cw = 5;
+  if (ew < 5) ew = 5;
+  uint32_t u = 1200000u / cw, cg = 3 * u, wg = 7 * u;
+  if (ew < cw) {
+    float ta = (60.0f * cw - 37.2f * ew) / (float)(ew * cw);  // seconds of extra spacing per word
+    cg = (uint32_t)(ta * 1e6f * 3.0f / 19.0f);
+    wg = (uint32_t)(ta * 1e6f * 7.0f / 19.0f);
+  }
+  uint64_t t = time_us_64() + 30000;
+  bool ok = true;
+  for (int i = 0; ok && g_play.text[i]; i++) {
+    g_play.pos = i;
+    char c = g_play.text[i];
+    if (c == ' ') { t += wg - cg; continue; }
+    const char *code = morseCode(c);
+    if (!code) continue;
+    for (int j = 0; ok && code[j]; j++) {
+      ok = playWait(t);
+      if (!ok) break;
+      toneRaw(true);
+      t += (uint64_t)u * (code[j] == '-' ? 3 : 1);
+      ok = playWait(t);
+      toneRaw(false);
+      t += code[j + 1] ? u : cg;
+    }
+  }
+  toneRaw(false);
+  g_play.endUs = time_us_64();
+  g_play.pos = -1;
+  g_play.state = PLAY_IDLE;
+  g_play.doneSeq = g_play.doneSeq + 1;
+}
 
 // Busy-wait to an absolute deadline while latching the opposite paddle (Mode B memory).
 static void __not_in_flash_func(waitUntil)(uint64_t deadline, bool mem[2], int sending, bool modeB) {
@@ -127,6 +183,9 @@ void __not_in_flash_func(keyerLoop)() {
 
   uint64_t t = time_us_64();
   uint8_t mode = g_set.mode, out = g_set.output;
+
+  if (g_play.state == PLAY_REQ) { runPlayback(); return; }
+  if (g_play.state == PLAY_STOP) g_play.state = PLAY_IDLE;
 
   if (out == OUT_PADDLES) {  // pass-through: report contacts only, core 0 sends L/R Ctrl
     g_keyerIdle = !(s_pd[0] || s_pd[1]);

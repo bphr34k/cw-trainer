@@ -1,18 +1,90 @@
-// MCT v3 rev1 - bench screen and knob (core 0).
-// The screen is redrawn one 8x8 character per loop pass (~0.3 ms on I2C at 400 kHz),
-// so USB key reports are never held up by a whole-screen refresh.
-//   Rows 0-1 (yellow band): status.  Row 3: the setting the knob changes.  Rows 4-7: decoded text.
-//   Turn = change value.  Click = next setting.  Hold 1 s = back to WPM.
+// MCT v3 - screen, knob and decoder (core 0).
+// The screen is redrawn one 8x8 character (or one 16x16 big glyph) per loop pass, so USB key
+// reports are never held up by a whole-screen refresh. What is shown is decided in app.cpp.
 #include "ui.h"
-#include "store.h"
+#include "app.h"
+#include "morse.h"
 #include <Wire.h>
 #include <U8x8lib.h>
+#include <stdarg.h>
 
 static U8X8_SSD1306_128X64_NONAME_HW_I2C oled(U8X8_PIN_NONE);
 static bool s_oledOk = false;
+bool uiOledOk() { return s_oledOk; }
 
+// ---------- screen model ----------
 static char want[8][17], have[8][17];
-static void put(int row, const char *s) { snprintf(want[row], 17, "%-16s", s); }
+static bool wantInv[8], haveInv[8];
+static char bigWant[4][9], bigHave[4][9];
+static bool bigOn[4], bigWasOn[4];
+
+void scrRow(int r, bool inv, const char *fmt, ...) {
+  if (r < 0 || r > 7) return;
+  char b[40];
+  va_list ap; va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
+  snprintf(want[r], 17, "%-16s", b);
+  wantInv[r] = inv;
+}
+// Band b covers rows 2b and 2b+1: up to 8 double-size characters; nullptr = back to normal rows.
+void scrBigBand(int b, const char *s, bool centre) {
+  if (b < 0 || b > 3) return;
+  bigOn[b] = s != nullptr;
+  if (!s) return;
+  int n = strlen(s); if (n > 8) n = 8;
+  memset(bigWant[b], ' ', 8); bigWant[b][8] = 0;
+  memcpy(bigWant[b] + (centre ? (8 - n) / 2 : 0), s, n);
+}
+void scrBig(const char *s) { scrBigBand(1, s, true); }
+void scrBigOff() { for (int b = 0; b < 4; b++) bigOn[b] = false; }
+
+static void oledProbe() {
+  Wire.beginTransmission(0x3C);
+  if (Wire.endTransmission() != 0) return;
+  s_oledOk = true;
+  oled.begin();
+  Wire.setClock(400000);
+  oled.setFont(u8x8_font_chroma48medium8_r);
+  oled.clearDisplay();
+  memset(have, ' ', sizeof have);
+  for (auto &r : have) r[16] = 0;
+  memset(haveInv, 0, sizeof haveInv);
+  memset(bigHave, ' ', sizeof bigHave);
+  memset(bigWasOn, 0, sizeof bigWasOn);
+}
+
+static int s_cr = 0, s_cc = 0;
+static void drawOne() {
+  if (!s_oledOk) return;
+  for (int b = 0; b < 4; b++)
+    if (bigOn[b] != bigWasOn[b]) {  // switching a band between big and normal: redraw it all
+      bigWasOn[b] = bigOn[b];
+      memset(have[2 * b], 1, 16); memset(have[2 * b + 1], 1, 16);
+      memset(bigHave[b], 1, 8);
+    }
+  for (int r = 0; r < 8; r++)
+    if (wantInv[r] != haveInv[r]) { haveInv[r] = wantInv[r]; memset(have[r], 1, 16); }
+  for (int b = 0; b < 4; b++)
+    if (bigOn[b])
+      for (int i = 0; i < 8; i++)
+        if (bigWant[b][i] != bigHave[b][i]) {
+          oled.setInverseFont(0);
+          oled.draw2x2Glyph(i * 2, 2 * b, bigWant[b][i]);
+          bigHave[b][i] = bigWant[b][i];
+          return;
+        }
+  for (int n = 0; n < 128; n++) {
+    int r = s_cr, c = s_cc;
+    if (++s_cc == 16) { s_cc = 0; s_cr = (s_cr + 1) & 7; }
+    if (bigOn[r / 2]) continue;
+    if (want[r][c] != have[r][c]) {
+      char s[2] = {want[r][c], 0};
+      oled.setInverseFont(wantInv[r] ? 1 : 0);
+      oled.drawString(c, r, s);
+      have[r][c] = want[r][c];
+      return;
+    }
+  }
+}
 
 // ---------- encoder (KY-040, interrupts on both pins) ----------
 static volatile int32_t s_encRaw = 0;
@@ -30,75 +102,41 @@ static int encSteps() {  // one step per detent (4 transitions)
   return (int)d;
 }
 
-// ---------- settings menu ----------
-enum Item { I_WPM, I_MODE, I_TONE, I_VOL, I_SIDE, I_SWAP, I_OUT, I_POL, I_COUNT };
-static int s_item = I_WPM;
-static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
-static const char *modeTxt(uint8_t m) { return m == IAMBIC_A ? "Iambic A" : m == STRAIGHT ? "Straight" : "Iambic B"; }
-static const char *outTxt(uint8_t o) { return o == OUT_KEYED ? "Keyed" : o == OUT_PADDLES ? "Paddles" : "None"; }
-
-static void adjust(int d) {
-  switch (s_item) {
-    case I_WPM:  g_set.wpm = clampi(g_set.wpm + d, 10, 40); break;
-    case I_MODE: g_set.mode = (g_set.mode + 3 + (d > 0 ? 1 : -1)) % 3; break;
-    case I_TONE: g_set.toneHz = clampi(g_set.toneHz + 10 * d, 400, 1000); break;
-    case I_VOL:  g_set.volPct = clampi(g_set.volPct + d, 1, 50); break;
-    case I_SIDE: g_set.sidetone = !g_set.sidetone; break;
-    case I_SWAP: g_set.swap = !g_set.swap; break;
-    case I_OUT:  g_set.output = (g_set.output + 3 + (d > 0 ? 1 : -1)) % 3; break;
-    case I_POL:  g_set.activeLow = !g_set.activeLow; break;
-  }
-  storeMarkDirty();
-}
-static void itemLine(char *b) {
-  switch (s_item) {
-    case I_WPM:  snprintf(b, 17, ">Speed   %2u wpm", g_set.wpm); break;
-    case I_MODE: snprintf(b, 17, ">Mode %s", modeTxt(g_set.mode)); break;
-    case I_TONE: snprintf(b, 17, ">Tone   %4u Hz", g_set.toneHz); break;
-    case I_VOL:  snprintf(b, 17, ">Volume    %2u%%", g_set.volPct); break;
-    case I_SIDE: snprintf(b, 17, ">Sidetone  %s", g_set.sidetone ? "On" : "Off"); break;
-    case I_SWAP: snprintf(b, 17, ">Swap pad  %s", g_set.swap ? "Yes" : "No"); break;
-    case I_OUT:  snprintf(b, 17, ">USB out %s", outTxt(g_set.output)); break;
-    case I_POL:  snprintf(b, 17, ">Buzzer %s", g_set.activeLow ? "ActLow" : "ActHi"); break;
-  }
-}
-
-// ---------- decoder (keyed output -> text) ----------
-static const char *const MORSE[] = {
-  "A.-", "B-...", "C-.-.", "D-..", "E.", "F..-.", "G--.", "H....", "I..", "J.---", "K-.-", "L.-..", "M--",
-  "N-.", "O---", "P.--.", "Q--.-", "R.-.", "S...", "T-", "U..-", "V...-", "W.--", "X-..-", "Y-.--", "Z--..",
-  "0-----", "11.----", "2..---", "3...--", "4....-", "5.....", "6-....", "7--...", "8---..", "9----.",
-  "/-..-.", "?..--..", "=-...-", ",--..--", "..-.-.-", "+.-.-."};
+// ---------- decoder (keyed output -> characters) ----------
 static char s_sym[10]; static int s_nsym = 0;
-static char s_text[65]; static int s_ntext = 0;
-static uint64_t s_downAt = 0, s_upAt = 0; static bool s_down = false, s_wordDone = true;
+static uint64_t s_downAt = 0, s_upAt = 0, s_lastDown = 0, s_letterStart = 0;
+static bool s_down = false, s_wordDone = true;
 static uint32_t s_ditEst = 48000;  // straight-key dit estimate (us)
 static bool s_padD = false, s_padA = false;
 
-static void addChar(char c) {
-  if (s_ntext == 64) { memmove(s_text, s_text + 16, 48); s_ntext = 48; }
-  s_text[s_ntext++] = c; s_text[s_ntext] = 0;
-}
+bool uiPadDit() { return s_padD; }
+bool uiPadDah() { return s_padA; }
+uint64_t uiLastKeyDown() { return s_lastDown; }
+uint64_t uiLetterStart() { return s_letterStart; }
+bool uiKeyBusy() { return s_down || s_nsym > 0; }
+
+static uint32_t unitUs() { return g_set.mode == STRAIGHT ? s_ditEst : 1200000u / g_set.wpm; }
 static void endLetter() {
   if (!s_nsym) return;
   s_sym[s_nsym] = 0;
-  char c = '*';
-  for (auto m : MORSE) if (!strcmp(m + 1, s_sym)) { c = m[0]; break; }
-  addChar(c); s_nsym = 0; s_wordDone = false;
+  char c = morseChar(s_sym);
+  s_nsym = 0; s_wordDone = false;
+  appOnChar(c ? c : '#');  // '#' = not a Morse character
 }
-static uint32_t unitUs() { return g_set.mode == STRAIGHT ? s_ditEst : 1200000u / g_set.wpm; }
 
 void uiOnEvent(const KeyEvent &e) {
   if (e.ch == 'D') s_padD = e.on;
   if (e.ch == 'A') s_padA = e.on;
   if (e.ch != 'K') return;
-  if (e.on) { s_down = true; s_downAt = e.t; return; }
+  if (e.on) { if (!s_nsym) s_letterStart = e.t; s_down = true; s_downAt = e.t; s_lastDown = e.t; return; }
   s_down = false; s_upAt = e.t;
   uint32_t len = (uint32_t)(e.t - s_downAt), u = unitUs();
   bool dah = len > 2 * u;
   if (g_set.mode == STRAIGHT) {  // adapt the dit estimate from the operator's own marks
     uint32_t est = dah ? len / 3 : len;
-    s_ditEst = (s_ditEst * 3 + clampi(est, 20000, 150000)) / 4;
+    if (est < 20000) est = 20000;
+    if (est > 150000) est = 150000;
+    s_ditEst = (s_ditEst * 3 + est) / 4;
   }
   if (s_nsym < 9) s_sym[s_nsym++] = dah ? '-' : '.';
 }
@@ -107,42 +145,10 @@ static void decodeTick(uint64_t t) {
   if (s_down || !s_upAt) return;
   uint32_t gap = (uint32_t)(t - s_upAt), u = unitUs();
   if (s_nsym && gap > 2 * u) endLetter();
-  if (!s_wordDone && gap > 5 * u) { if (s_ntext && s_text[s_ntext - 1] != ' ') addChar(' '); s_wordDone = true; }
+  if (!s_wordDone && gap > 5 * u) { s_wordDone = true; appOnChar(' '); }
 }
 
-// ---------- screen ----------
-static void compose() {
-  char b[24];
-  snprintf(b, sizeof b, "MCT3 %2uwpm %s", g_set.wpm, g_set.mode == STRAIGHT ? "Str" : g_set.mode == IAMBIC_A ? "IamA" : "IamB");
-  put(0, b);
-  snprintf(b, sizeof b, "%s %s %s %s", Serial ? "PC" : "--", s_padD ? "D" : ".", s_padA ? "A" : ".", outTxt(g_set.output));
-  put(1, b);
-  put(2, "");
-  itemLine(b); put(3, b);
-  for (int r = 0; r < 4; r++) {
-    char line[17] = {0};
-    int start = r * 16;
-    if (start < s_ntext) strncpy(line, s_text + start, 16);
-    put(4 + r, line);
-  }
-}
-
-static int s_cr = 0, s_cc = 0;
-static void drawOne() {  // draw the next changed character, if any
-  if (!s_oledOk) return;
-  for (int n = 0; n < 128; n++) {
-    int r = s_cr, c = s_cc;
-    if (++s_cc == 16) { s_cc = 0; s_cr = (s_cr + 1) & 7; }
-    if (want[r][c] != have[r][c]) {
-      char s[2] = {want[r][c], 0};
-      oled.setInverseFont(r == 3 ? 1 : 0);
-      oled.drawString(c, r, s);
-      have[r][c] = want[r][c];
-      return;
-    }
-  }
-}
-
+// ---------- setup / service ----------
 void uiSetup() {
   pinMode(PIN_ENC_A, INPUT_PULLUP);
   pinMode(PIN_ENC_B, INPUT_PULLUP);
@@ -150,36 +156,32 @@ void uiSetup() {
   s_encState = (digitalRead(PIN_ENC_A) << 1) | digitalRead(PIN_ENC_B);
   attachInterrupt(digitalPinToInterrupt(PIN_ENC_A), encIsr, CHANGE);
   attachInterrupt(digitalPinToInterrupt(PIN_ENC_B), encIsr, CHANGE);
-
+  memset(want, ' ', sizeof want);
+  for (auto &r : want) r[16] = 0;
   Wire.setSDA(PIN_SDA); Wire.setSCL(PIN_SCL);
   Wire.begin();
-  Wire.beginTransmission(0x3C);
-  s_oledOk = Wire.endTransmission() == 0;  // runs fine with no screen attached
-  if (s_oledOk) {
-    oled.begin();
-    Wire.setClock(400000);
-    oled.setFont(u8x8_font_chroma48medium8_r);
-    oled.clearDisplay();
-  }
-  memset(have, ' ', sizeof have);
-  for (auto &r : have) r[16] = 0;
+  oledProbe();
+  appSetup();
 }
 
 void uiService() {
   uint64_t t = time_us_64();
-  // knob
-  int d = encSteps();
-  if (d) adjust(d);
-  // button: click = next setting, hold 1 s = back to speed
+  uint32_t ms = millis();
+  Input in{};
+  in.turn = encSteps();
+  // button: click on release (if not held), hold fires once after 1 s
   static bool down = false, held = false; static uint32_t at = 0;
   bool b = !digitalRead(PIN_ENC_SW);
-  uint32_t ms = millis();
   if (b && !down && ms - at > 30) { down = true; held = false; at = ms; }
-  else if (b && down && !held && ms - at > 1000) { held = true; s_item = I_WPM; }
-  else if (!b && down && ms - at > 30) { down = false; if (!held) s_item = (s_item + 1) % I_COUNT; at = ms; }
+  else if (b && down && !held && ms - at > 1000) { held = true; in.hold = true; }
+  else if (!b && down && ms - at > 30) { down = false; if (!held) in.click = true; at = ms; }
+
+  static uint32_t lastProbe = 0;
+  if (!s_oledOk && ms - lastProbe >= 2000 && g_keyerIdle) { lastProbe = ms; oledProbe(); }
 
   decodeTick(t);
-  static uint32_t lastCompose = 0;
-  if (ms - lastCompose >= 50) { compose(); lastCompose = ms; }
+  appService(in);
+  static uint32_t lastDraw = 0;
+  if (ms - lastDraw >= 50) { appDraw(); lastDraw = ms; }
   drawOne();
 }

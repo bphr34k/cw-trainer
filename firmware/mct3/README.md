@@ -1,11 +1,16 @@
-# MCT v3 firmware (rev1, bench)
+# MCT v3 firmware (r2: trainer)
 
 All-in-one keyer + trainer on an RP2040-Zero, in C++. This branch (`mct3`) is a fork of the
 Pico keyer (`firmware/pico`, CircuitPython v5.1), which stays on `main` as the reference build.
 
-**rev1 scope:** keyer (Iambic B / A, straight), sidetone, USB keyboard output (Keyed = L-Ctrl;
+**r2 adds the trainer:** Koch lessons, listen and send back, and the CW Academy warm-up, using the
+same content and pass marks as the web trainer (`content.h` is generated from `js/data.js`).
+
+**rev1 scope (still the base):** keyer (Iambic B / A, straight), sidetone, USB keyboard output (Keyed = L-Ctrl;
 Paddles = L/R-Ctrl; None), serial timing for the web trainer's Timing lab, OLED status, knob menu,
 decoded text, and settings saved to flash. No rig key-out (GP9 is reserved for it).
+
+Code: `main.cpp` (entry points), `keyer.cpp` (core 1: keyer + trainer playback), `link.cpp` (USB), `ui.cpp` (screen, knob, decoder), `app.cpp` (menu and trainer), `store.cpp` (flash), `morse.cpp`, `content.h`. `mct3.ino` is intentionally empty.
 
 Wiring: see [WIRING.md](WIRING.md).
 
@@ -54,7 +59,37 @@ Run the same test as v5.1: open the Timing lab in Chrome on the PC, click Connec
 
 If rev1 misses any of these, fix it before adding features.
 
-## Knob menu
+## Using it
 
-Speed 10–40 wpm · Mode · Tone 400–1000 Hz · Volume 1–50% · Sidetone · Swap pad · USB out · Buzzer polarity.
-Turn to change the value, click for the next setting, and hold 1 s to return to Speed.
+**Knob, everywhere:** hold it for 1 s to get the menu. Turn and click to choose.
+
+| Menu | What it does | Turn | Click |
+|---|---|---|---|
+| Keyer | Plain keyer; decoded text on screen | Key speed | Clear the text |
+| Lessons | K5LN Koch sessions 1-8 | Pick a session | Start (open sessions only) |
+| Listen & send | Hear a character, group or word and send it back, endless | Chars / Groups / Words | Hear it again |
+| Warm-up | CWA Everyday Send Code: send what's shown | Skip ahead | Hear it |
+| Settings | Everything below | Change the value | Next setting |
+
+**A lesson** runs: new characters (echo each twice), 20 characters, 5 four-character groups,
+10 words, then calls and numbers when the session has them. In a lesson, turning the knob skips to the next step.
+A session counts as mastered at 90 % on characters and 70 % on words (first try only), which opens the next one.
+Progress is saved.
+
+**Listen and send back:** the answer stays hidden until you've sent it. A miss replays once; a second
+miss shows the answer and moves on. "OK 640ms" is your response time from the end of the playback
+to your first key. Characters you miss come up more often. Press the paddle during playback to cut it short.
+
+**Prosigns** show as the web trainer's stand-ins: `+` AR, `=` BT, `*` SK, `&` AS, `~` BK, `(` KN.
+`_` on the keyer screen means the decoder didn't recognise the character.
+
+## Settings
+
+Key speed 10-40 wpm · Mode (Iambic B / A, Straight) · Call (click to enter: send it with the paddle,
+or turn to dial each letter, click for the next letter, click past the end to save) · Top line
+(Call = your callsign in double size on the keyer screen, or Status) · Text (Small 4x16 / Large 3x8
+on the keyer screen) · Auto clear (Off / 15 / 30 / 60 s) · Copy char and Copy eff (trainer playback
+speed, Farnsworth; default 20/15) · Tone 400-1000 Hz · Volume 1-50 % · Sidetone · Swap pad ·
+USB out (Keyed / Paddles / None) · Buzzer polarity.
+
+Settings and lesson progress save themselves 3 s after the last change.
