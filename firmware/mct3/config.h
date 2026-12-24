@@ -3,7 +3,7 @@
 #include <Arduino.h>
 #include <pico/util/queue.h>
 
-#define FW_VERSION "mct3-r2"
+#define FW_VERSION "mct3-r2.1"
 
 // ---- pins (RP2040-Zero, see WIRING.md) ----
 constexpr uint8_t PIN_DIT    = 14;  // jack TIP   (dit paddle)
@@ -71,6 +71,8 @@ struct Progress {
   uint16_t magic;
   uint8_t charPct[9], wordPct[9], callPct[9], mastered[9];  // index 0 = numbers session, 1..8 = K5LN sessions
   uint8_t warmLevel;                                       // 0..8 = up to that session, 9 = full CWA
+  uint8_t sprintStart, sprintCalls, sprintPeak;            // Call Sign Sprint: last start wpm, 25/50, best peak wpm
+  uint16_t sprintBest;                                     // best score on a full run
 };
 extern Progress g_prog;
-constexpr uint16_t PROGRESS_MAGIC = 0x5053;
+constexpr uint16_t PROGRESS_MAGIC = 0x5054;

@@ -16,7 +16,7 @@
 #include "content.h"
 #include <string.h>
 
-enum Mode { M_MENU, M_KEYER, M_SETTINGS, M_CALL, M_PICK, M_LESSON, M_ECHO, M_WARMPICK, M_WARM };
+enum Mode { M_MENU, M_KEYER, M_SETTINGS, M_CALL, M_PICK, M_LESSON, M_ECHO, M_WARMPICK, M_WARM, M_GAMES, M_SPRINT };
 static Mode s_mode = M_KEYER;
 static uint32_t rnd(uint32_t n) { return n ? rp2040.hwrand32() % n : 0; }
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -90,14 +90,18 @@ struct Echo {
   uint32_t resultAt, rtMs;
   uint64_t playEnd;
   bool firstOk;   // passed on the first try
+  bool oneShot;   // games: one try, a miss ends the item
+  uint8_t cw, ew; // playback speed
+  int replays;    // clicks to hear it again
 };
 static Echo E;
 
-static void echoPlay() { if (playText(E.item, g_set.cwpm, g_set.ewpm)) E.st = E_PLAY; }
-static void echoBegin(const char *item, bool hide, bool autoPlay) {
+static void echoPlay() { if (playText(E.item, E.cw, E.ew)) E.st = E_PLAY; }
+static void echoBegin(const char *item, bool hide, bool autoPlay, uint8_t cw = 0, uint8_t ew = 0, bool oneShot = false) {
   memset(&E, 0, sizeof E);
   strncpy(E.item, item, sizeof E.item - 1);
-  E.hide = hide; E.autoPlay = autoPlay;
+  E.hide = hide; E.autoPlay = autoPlay; E.oneShot = oneShot;
+  E.cw = cw ? cw : g_set.cwpm; E.ew = ew ? ew : g_set.ewpm;
   E.st = E_WAIT;
   E.playEnd = time_us_64();
   if (autoPlay) echoPlay();
@@ -105,7 +109,7 @@ static void echoBegin(const char *item, bool hide, bool autoPlay) {
 static void echoResult(bool ok) {
   E.lastOk = ok;
   if (ok) { if (E.tries == 0) E.firstOk = true; }
-  else E.tries++;
+  else E.tries = E.oneShot ? 2 : E.tries + 1;
   E.st = E_RESULT;
   E.resultAt = millis();
 }
@@ -128,11 +132,11 @@ static void echoChar(char c) {
 // returns true once when the item is finished (sent correctly)
 static bool echoService(const Input &in) {
   if (E.st == E_PLAY && playDone()) { E.st = E_WAIT; E.playEnd = g_play.endUs; }
-  if (in.click && E.st != E_RESULT && E.ng == 0) echoPlay();
+  if (in.click && E.st != E_RESULT && E.ng == 0) { E.replays++; echoPlay(); }
   if (E.st == E_RESULT) {
     uint32_t wait = E.lastOk ? 700 : (E.tries == 2 ? 1500 : 900);
     if (millis() - E.resultAt >= wait) {
-      if (E.lastOk) { E.st = E_IDLE; return true; }
+      if (E.lastOk || E.oneShot) { E.st = E_IDLE; return true; }
       E.ng = 0; E.got[0] = 0; E.st = E_WAIT;  // try again until it's right (after 2 misses the answer shows)
       if (E.autoPlay) echoPlay();
     }
@@ -218,8 +222,8 @@ static void numDrawBody() {
 }
 
 // ---------------------------------------------------------------- menu
-static const char *const MENU[] = {"Keyer", "Lessons", "Listen & send", "Warm-up", "Settings"};
-static const int MENU_N = 5;
+static const char *const MENU[] = {"Keyer", "Lessons", "Listen & send", "Warm-up", "Games", "Settings"};
+static const int MENU_N = 6;
 static int s_menu = 0;
 
 // ---------------------------------------------------------------- keyer screen
@@ -593,6 +597,99 @@ static void warmPickDraw() {
   scrRow(7, false, "Hold: back");
 }
 
+// ---------------------------------------------------------------- Call Sign Sprint (RufzXP-style, send it back)
+// Same as the web trainer's sprint, but you send each call back with the paddle instead of typing it.
+// Each call plays once at the current speed. Right: +2 wpm. Wrong: -3 wpm (one try). Points = characters x
+// wpm; hearing it again (click) halves that call's points. Only full runs count toward the best score.
+static const char *const PFX_US[] = {"K","W","N","AA","AB","AC","AD","AE","AF","AG","AI","AJ","AK","KA","KB","KC","KD","KE","KF","KG","KI","KJ","KK","KM","KN","KO","KQ","KW","WA","WB","WD","WQ"};
+static const char *const PFX_DX[] = {"G","M","2E","DL","DK","DJ","F","EA","I","IK","IZ","ON","PA","OH","SM","LA","OZ","SP","OK","OM","HA","YO","LZ","9A","S5","OE","HB9","EI","GM","GW","CT","UA","RA","UR","JA","JH","JR","VE","VA","VK","ZL","ZS","PY","LU","CE","XE","KP4","KH6","KL7","4X","SV","TA"};
+template <size_t N> static const char *pickOf(const char *const (&a)[N]) { return a[rnd(N)]; }
+static void ltrs(char *out, int n) { int l = strlen(out); for (int i = 0; i < n; i++) out[l + i] = 'A' + rnd(26); out[l + n] = 0; }
+static void digit(char *out) { int l = strlen(out); out[l] = '0' + rnd(10); out[l + 1] = 0; }
+static void randCall(char *c) {  // ported from js/qso.js rcall()
+  c[0] = 0;
+  if (rnd(100) < 55) {
+    const char *p = pickOf(PFX_US); strcpy(c, p); digit(c);
+    ltrs(c, strlen(p) == 1 ? 2 + rnd(2) : 1 + rnd(3));
+  } else {
+    const char *p = pickOf(PFX_DX); strcpy(c, p);
+    int pl = strlen(p);
+    if (!(pl == 3 && p[2] >= '0' && p[2] <= '9')) digit(c);
+    ltrs(c, 2 + rnd(2));
+  }
+  int r = rnd(100);
+  if (r < 5) strcat(c, "/P"); else if (r < 8) strcat(c, "/M"); else if (r < 11) { strcat(c, "/"); digit(c); }
+}
+static int s_gSel = 2; static bool s_gEdit = false;
+struct Sprint { int i, n, w, pts, ok, peak, start, lastPts; bool done; };
+static Sprint SP;
+static void sprintNext() {
+  if (SP.i >= SP.n) { SP.done = true; E.st = E_IDLE;
+    if (SP.pts > g_prog.sprintBest) g_prog.sprintBest = SP.pts;
+    if (SP.peak > g_prog.sprintPeak) g_prog.sprintPeak = SP.peak;
+    storeMarkDirty(); return; }
+  char c[24]; randCall(c);
+  echoBegin(c, true, true, SP.w, SP.w, true);
+}
+static void sprintStart() {
+  memset(&SP, 0, sizeof SP);
+  SP.n = g_prog.sprintCalls == 25 ? 25 : 50;
+  SP.w = SP.start = clampi(g_prog.sprintStart ? g_prog.sprintStart : 20, 10, 40);
+  sprintNext();
+}
+static void gamesService(const Input &in) {
+  if (!g_prog.sprintStart) g_prog.sprintStart = 20;
+  if (g_prog.sprintCalls != 25 && g_prog.sprintCalls != 50) g_prog.sprintCalls = 50;
+  if (in.turn) {
+    if (!s_gEdit) s_gSel = wrapi(s_gSel + in.turn, 3);
+    else if (s_gSel == 0) { g_prog.sprintStart = clampi(g_prog.sprintStart + in.turn, 10, 40); storeMarkDirty(); }
+    else if (s_gSel == 1) { g_prog.sprintCalls = g_prog.sprintCalls == 25 ? 50 : 25; storeMarkDirty(); }
+  }
+  if (in.click) {
+    if (s_gSel == 2) { sprintStart(); s_mode = M_SPRINT; }
+    else s_gEdit = !s_gEdit;
+  }
+}
+static void gamesDraw() {
+  scrRow(0, false, "Call Sign Sprint");
+  scrRow(1, false, "Best %u  pk %u", g_prog.sprintBest, g_prog.sprintPeak);
+  scrRow(2, false, "");
+  scrRow(3, s_gSel == 0, "%cStart %2u wpm", s_gSel == 0 && s_gEdit ? '>' : ' ', g_prog.sprintStart ? g_prog.sprintStart : 20);
+  scrRow(4, s_gSel == 1, "%cCalls %u", s_gSel == 1 && s_gEdit ? '>' : ' ', g_prog.sprintCalls == 25 ? 25 : 50);
+  scrRow(5, s_gSel == 2, " Go!");
+  scrRow(6, false, "Send each call");
+  scrRow(7, false, "back. Hold: back");
+}
+static void sprintService(const Input &in) {
+  if (SP.done) { if (in.click) s_mode = M_GAMES; return; }
+  if (!echoService(in)) return;
+  int len = strlen(E.item);
+  SP.lastPts = E.lastOk ? len * SP.w * (E.replays ? 1 : 2) / 2 : 0;
+  SP.pts += SP.lastPts;
+  if (E.lastOk) { SP.ok++; if (SP.w > SP.peak) SP.peak = SP.w; SP.w = SP.w + 2 > 60 ? 60 : SP.w + 2; }
+  else SP.w = SP.w - 3 < 8 ? 8 : SP.w - 3;
+  SP.i++;
+  sprintNext();
+}
+static void sprintDraw() {
+  if (SP.done) {
+    scrRow(0, false, "Sprint done");
+    scrRow(1, false, "%d pts%s", SP.pts, SP.pts >= (int)g_prog.sprintBest && SP.pts ? " BEST!" : "");
+    scrRow(2, false, "Right %d/%d", SP.ok, SP.n);
+    scrRow(3, false, "Start %d wpm", SP.start);
+    scrRow(4, false, "Peak  %d wpm", SP.peak);
+    scrRow(5, false, "");
+    scrRow(6, false, "Click: again");
+    scrRow(7, false, "Hold: back");
+    return;
+  }
+  scrRow(0, false, "%d/%d  %dwpm", SP.i + 1, SP.n, SP.w);
+  echoDrawBody();
+  scrRow(5, false, "Score %d", SP.pts);
+  scrRow(6, false, "Click: again 1/2");
+  scrRow(7, false, "Hold: stop");
+}
+
 // ---------------------------------------------------------------- dispatch
 void appSetup() { s_wLevel = g_prog.warmLevel <= WARM_FULL ? g_prog.warmLevel : 0; }
 
@@ -602,7 +699,7 @@ void appOnChar(char c) {
     case M_CALL: callChar(c); break;
     case M_WARM: repChar(c); break;
     case M_LESSON: if (R.step == S_NUMSEND) repChar(c); else echoChar(c); break;
-    case M_ECHO: echoChar(c); break;
+    case M_ECHO: case M_SPRINT: echoChar(c); break;
     default: break;
   }
 }
@@ -615,11 +712,12 @@ void appService(const Input &in) {
       case M_CALL: callSave(); s_mode = M_SETTINGS; break;
       case M_LESSON: s_mode = M_PICK; break;
       case M_WARM: s_mode = M_WARMPICK; break;
+      case M_SPRINT: s_mode = M_GAMES; break;
       case M_MENU: s_mode = M_KEYER; break;
       case M_KEYER: s_menu = 0; s_mode = M_MENU; break;
       default: s_mode = M_MENU; break;
     }
-    s_edit = false; s_resetYes = false;
+    s_edit = false; s_resetYes = false; s_gEdit = false;
     return;
   }
   switch (s_mode) {
@@ -631,7 +729,8 @@ void appService(const Input &in) {
           case 1: s_pick = curLesson(); s_mode = M_PICK; break;
           case 2: s_mode = M_ECHO; freeStart(); break;
           case 3: s_mode = M_WARMPICK; break;
-          case 4: s_mode = M_SETTINGS; s_edit = false; break;
+          case 4: s_mode = M_GAMES; s_gSel = 2; s_gEdit = false; break;
+          case 5: s_mode = M_SETTINGS; s_edit = false; break;
         }
       }
       break;
@@ -671,6 +770,8 @@ void appService(const Input &in) {
       }
       break;
     case M_WARM: warmService(in); break;
+    case M_GAMES: gamesService(in); break;
+    case M_SPRINT: sprintService(in); break;
   }
 }
 
@@ -682,7 +783,6 @@ void appDraw() {
       scrRow(0, false, "MCT3 menu");
       scrRow(1, false, "%uwpm %s %s", g_set.wpm, modeShort(g_set.mode), Serial ? "PC" : "");
       for (int i = 0; i < MENU_N; i++) scrRow(2 + i, i == s_menu, " %s", MENU[i]);
-      scrRow(7, false, "");
       break;
     case M_KEYER: {
       bool head = g_set.showCall && g_set.call[0];
@@ -727,5 +827,7 @@ void appDraw() {
     case M_ECHO: freeDraw(); break;
     case M_WARMPICK: warmPickDraw(); break;
     case M_WARM: warmDraw(); break;
+    case M_GAMES: gamesDraw(); break;
+    case M_SPRINT: sprintDraw(); break;
   }
 }

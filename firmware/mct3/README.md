@@ -71,6 +71,7 @@ In lists, turn to move (the list wraps around) and click to choose. In Settings,
 | Lessons | Session 0 (numbers), then K5LN Koch sessions 1-8, all open | Pick a session | Start |
 | Listen & send | Hear a character, group or word and send it back, endless | Chars / Groups / Words | Hear it again |
 | Warm-up | Pick a level, then send what's shown | Level (S0-S8, Full) | Start |
+| Games | Call Sign Sprint: start speed, 25 or 50 calls | Move / change while editing | Edit / Go |
 | Settings | Everything below | Move / change while editing | Edit / done |
 
 **Every lesson opens with a numbers listen:** 1 to 0 and back to 1, each digit 10 times, at 30 wpm
@@ -96,6 +97,10 @@ then a 5-group of each letter learned up to that session, then a line of those l
 whole CW Academy Everyday Send Code, always available. No clock and no word spaces: the character it
 wants shows large, the group below with a cursor. In a repeated group (11111, EEEEE) a wrong character
 starts the count over; in a mixed group it holds your place. A finished group moves on by itself.
+
+**Call Sign Sprint** (RufzXP-style, same as the web trainer's): each call plays once at the current speed and
+you send it back. Right: +2 wpm. Wrong: -3 wpm, one try. Points = characters x wpm; clicking to hear it
+again halves that call's points. Only full runs count toward the best score and peak speed.
 
 **HH** (7 or more dits, the error sign) starts the current item or group over, with no penalty.
 
