@@ -7,7 +7,7 @@ function route(){teardown();const h=(location.hash||'#lessons').slice(1);const [
   if(v==='settings')setTimeout(()=>{for(const[id,w]of[['#pd','dit'],['#ph','dah']]){const b=$(id);b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);paddle(w,true)};b.onpointerup=b.onpointercancel=()=>paddle(w,false)}});
   scrollTo(0,0)}
 addEventListener('hashchange',route);addEventListener('pointerdown',()=>A(),{once:true});
-kinfo();route();
+kinfo();route();keyerStart();
 
 /* offline / home-screen app: register the service worker on https only (GitHub Pages), never inside a frame.
    When a new version has downloaded, offer a reload instead of switching under the user mid-drill. */

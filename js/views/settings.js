@@ -6,6 +6,8 @@ V.settings=()=>{const s=S.set;setTimeout(()=>{
   $('#xi').onclick=()=>{try{const o=JSON.parse($('#xt').value);S.set={...DEF.set,...o.set};S.prog=o.prog||{};S.cstat=o.cstat||{};S.conf=o.conf||{};S.rz=o.rz||S.rz;S.th=o.th||S.th||[];S.games=o.games||S.games;S.days=o.days||S.days;save();$('#xm').textContent='Imported.';kinfo()}catch(e){$('#xm').textContent='That is not valid progress JSON.'}};
   $('#xr').onclick=()=>{$('#xr2').hidden=false};$('#xr2').onclick=()=>{S.prog={};S.cstat={};S.conf={};S.rz={best:0,peak:0,runs:[]};S.th=[];S.games={};save();$('#xm').textContent='Progress reset.';$('#xr2').hidden=true};
   $('#tp').onclick=()=>play('PARIS PARIS');
+  if($('#kcon')){$('#kcon').onclick=async()=>{if(SER.port)await serClose('Disconnected.');else if(!await serConnect())toast(esc(SER.msg));route()};
+    $('#kask').onchange=e=>{S.set.keyerAsk=e.target.checked;save()}}
   if(ac){const b=(ac.baseLatency||0)*1000,o=(ac.outputLatency||0)*1000;$('#lat').textContent=`Audio latency: ${Math.round(b+o)} ms (engine ${Math.round(b)} + device ${Math.round(o)}).${b+o>40?' Above ~40 ms: check for Bluetooth/wireless output or Windows audio enhancements.':''}`}
   const lg=$('#klog'),lines=[];klog=t=>{lines.push(t);if(lines.length>200)lines.shift();lg.textContent=lines.join('\n');lg.scrollTop=lg.scrollHeight};cleanup.push(()=>{klog=null;learn=null});
   $('#lk').textContent=keyLbl();
@@ -14,6 +16,9 @@ V.settings=()=>{const s=S.set;setTimeout(()=>{
   const num=(k,t,a,b,st=1)=>`<label class="f">${t}<input type="number" data-s="${k}" value="${s[k]}" min="${a}" max="${b}" step="${st}" style="border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:10px;min-height:44px"></label>`;
   return `<h2>Settings</h2>
   <div class="card"><h3>Listening</h3><div class="grid">${num('wpm','Character speed (wpm)',10,40)}${num('eff','Effective / Farnsworth (wpm)',2,40)}${num('tone','Tone (Hz)',300,1000,10)}${num('vol','Volume (0–1)',0,1,.05)}</div><div class="row" style="margin-top:10px"><button id="tp">Test: PARIS</button></div></div>
+  ${SERIAL_OK?`<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Hardware keyer</h3><span class="row"><button class="pri" id="kcon">${SER.port?'Disconnect':'Connect keyer'}</button><a class="btn-link" href="#timing">Timing lab →</a></span></div>
+   <p class="mute" style="margin:8px 0 0">${SER.port?`Connected: <span class="mono">${esc(SER.fw||'waiting for hello')}</span>. `:''}MCT3 or Pico keyer over USB. The port list shows only keyers; once approved, the page reconnects by itself. The Timing lab shows the keyer's raw timing against the browser's.</p>
+   <label class="f" style="margin-top:8px">Ask to connect when the page opens<input type="checkbox" id="kask" ${S.set.keyerAsk!==false?'checked':''} style="width:24px;height:24px"></label></div>`:''}
   <div class="card"><h3>Keyer &amp; decoder</h3>
    <p class="mute">Inputs: <b>[</b> = dit, <b>]</b> = dah (Morse Mania-style), or <b>Left Ctrl</b> = dit, <b>Right Ctrl</b> = dah (Vail-style). Both work at once. Click the page once first so audio can start.</p>
    <div class="grid"><label class="f">Mode<select data-s="mode">${[['B','Iambic B'],['A','Iambic A'],['S','Straight key'],['K','External keyer (Pico / hardware keyer)']].map(([v,t])=>`<option value="${v}" ${s.mode===v?'selected':''}>${t}</option>`).join('')}</select></label>
