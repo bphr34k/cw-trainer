@@ -23,7 +23,15 @@ Matches the learning order and rules of the MCT3 keyer (firmware/mct3).
 - Forgiving sending: no clock, no word spaces, the expected character shown large; repeated groups (11111) reset the count on a wrong character, mixed groups hold your place; HH restarts the group; finished groups move on by themselves.
 - Moved after Practice in the tab order.
 
+### Keyer connection (front and center)
+- On load, a subdued prompt offers **Connect keyer** or **Continue without it** (with "don't ask when I open the page"). The port list is filtered to keyers only (Arduino RP2040 / MCT3 and CircuitPython Pico USB IDs); if none is plugged in it says **Keyer not found**.
+- A keyer approved once reconnects by itself when the page opens or when it's plugged in, with no picker.
+- Header chip shows the keyer state (Connect keyer / Keyer ✓ fw) and connects or disconnects on click.
+- When a keyer reports keyed output, the page switches to External keyer so drills grade from the keyer's timing.
+- Settings has a Hardware keyer card (connect, auto-ask toggle, link to the Timing lab).
+
 ### Timing lab
+- Moved out of the tab bar into Settings (still at `#timing`).
 - Setup text covers both keyers: the MCT3 (C++) has one serial port; the CircuitPython Pico uses its second (data) port.
 
 ## v0.9.1 (2026-12-11)
