@@ -10,9 +10,21 @@ let GEN=0;
 function teardown(){GEN++;stopPlay();copyKey=null;replayFn=null;spaceOk=null;D.sink=null;cleanup.forEach(f=>f());cleanup=[]}
 
 const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return `${t/60|0}:${String(t%60).padStart(2,'0')}`};
+/* Copy drills can be answered by typing or by sending with the paddle (S.set.copyBy = 'paddle').
+   Sent answers are graded when complete or on the first wrong character, the same as the keyer. */
+const abHtml=()=>`<div class="row" style="gap:6px;margin:0 0 8px"><span class="mute" style="font-size:14px">Answer by</span><button data-ab="key" class="${S.set.copyBy!=='paddle'?'pri':''}">Typing</button><button data-ab="paddle" class="${S.set.copyBy==='paddle'?'pri':''}">Sending it (paddle)</button></div>`;
+function abBind(box){box.querySelectorAll('[data-ab]').forEach(b=>b.onclick=e=>{S.set.copyBy=b.dataset.ab;save();box.querySelectorAll('[data-ab]').forEach(x=>x.className=x.dataset.ab===S.set.copyBy?'pri':'');e.currentTarget.blur()})}
+const byPad=()=>S.set.copyBy==='paddle';
+/* paddle answers into a text box: target() = expected text, submit() = grade now (or null to rely on oninput) */
+function padInput(inp,target,submit){D.sink=c=>{if(!byPad()||inp.disabled)return;
+  if(c==='\b'){inp.value='';return}
+  if(c===' '){if(target().includes(' ')&&inp.value&&!inp.value.endsWith(' '))inp.value+=' ';return}
+  inp.value+=c;inp.oninput&&inp.oninput();if(!submit||inp.disabled)return;
+  const t=norm(target()).replace(/ /g,''),g=norm(inp.value).replace(/ /g,'');if(g.length>=t.length||!t.startsWith(g))submit()}}
+
 function groupCopy(box,{pool,fresh='',size,minutes,o={},onDone}){
   const gen=GEN,end0=performance.now()+minutes*60000;let tot=0,ok=0,g='',n=0,done=false,timer;const miss={};
-  box.innerHTML=`<p class="mute">Random groups of ${size} from ${pool.length} characters for ${minutes} min. Copy as it plays; the group is scored when you've typed ${size} characters (or press Enter).</p>
+  box.innerHTML=`${abHtml()}<p class="mute">Random groups of ${size} from ${pool.length} characters for ${minutes} min. Copy as it plays; the group is scored when you've typed (or sent) ${size} characters, or press Enter.</p>
    <div class="row"><input type="text" id="gc" autocomplete="off" autocapitalize="characters" spellcheck="false" class="mono" style="flex:1;min-width:180px;font-size:22px;letter-spacing:.15em" placeholder="type here"><span class="mono" id="gt" style="font-size:22px"></span>${rbtn('gr')}<button id="gx">Stop</button></div>
    <div class="bar" style="margin-top:10px"><i id="gb" style="width:0"></i></div><div class="msg" id="gs"></div><div id="gl" class="mono" style="margin-top:8px;max-height:260px;overflow:auto"></div>`;
   const inp=$('#gc');
@@ -23,14 +35,14 @@ function groupCopy(box,{pool,fresh='',size,minutes,o={},onDone}){
       h+=`<span style="color:${r?'var(--ok)':'var(--bad)'}">${pretty(x)}</span>`}
     tot+=g.length;ok+=c;$('#gs').textContent=`Group ${n}: ${c}/${g.length} · running ${Math.round(ok/tot*100)}%`;$('#gs').className='msg '+(c===g.length?'ok':'bad');
     $('#gl').insertAdjacentHTML('afterbegin',`<div>${h}${c===g.length?'':' <span class="mute">you: '+pretty(t||'—')+'</span>'}</div>`);setTimeout(go,700)};
-  inp.oninput=()=>{if(norm(inp.value).replace(/ /g,'').length>=size)score()};inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();score()}};
+  inp.oninput=()=>{if(norm(inp.value).replace(/ /g,'').length>=size)score()};inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();score()}};abBind(box);padInput(inp,()=>g,null);
   const end=()=>{if(done&&gen!==GEN)return;done=true;clearInterval(timer);stopPlay();save();inp.disabled=true;const pct=tot?Math.round(ok/tot*100):0;const worst=Object.entries(miss).sort((a,b)=>b[1]-a[1]).slice(0,5);
     $('#gs').className='msg';$('#gs').innerHTML=`Done — ${pct}% overall (${ok}/${tot} characters, ${n} groups).${worst.length?' Most missed: '+worst.map(([k,v])=>pretty(k)+'×'+v).join(', '):''}`;$('#gt').textContent='0:00';onDone&&onDone(pct)};
   replayFn=()=>{if(!done&&g){play(g,o);inp.focus()}};$('#gr').onclick=replayFn;$('#gx').onclick=end;go()}
-function charCopy(box,{pool,fresh='',count,test,onDone}){
+function charCopy(box,{pool,fresh='',count,test,onDone,pass=S.set.charPass}){
   const gen=GEN;let i=0,ok=0,c=null,locked=false,rp=0,tEnd=null;const rts=[];
   const snd=()=>{tEnd=null;play(c,{eff:S.set.wpm}).then(f=>{if(f&&gen===GEN)tEnd=performance.now()})};
-  box.innerHTML=`<p class="mute">Type the character the moment you hear it — don't picture it. Prosign keys: + AR, = BT, * SK, &amp; AS, ~ BK.</p>
+  box.innerHTML=`${abHtml()}<p class="mute">Type (or send) the character the moment you hear it — don't picture it. Prosign keys: + AR, = BT, * SK, &amp; AS, ~ BK.</p>
    <div class="big mono" id="cc">·</div><div class="bar"><i id="ccb" style="width:0"></i></div>
    <div class="row" style="margin-top:12px"><span id="ccs" class="mute"></span>${rbtn('ccr')}<button id="ccx">Stop</button></div>`;
   const pick=()=>{const w=pool.map(ch=>{const s=S.cstat[ch];let x=fresh.includes(ch)?3:1;if(s&&s.n>3)x+=(1-s.ok/s.n)*4;return x});let r=Math.random()*w.reduce((a,b)=>a+b);for(let j=0;j<pool.length;j++){r-=w[j];if(r<=0)return pool[j]}return pool[0]};
@@ -39,14 +51,15 @@ function charCopy(box,{pool,fresh='',count,test,onDone}){
     hitR(c,good,k);if(good){hitT(c,rt);rts.push(rt)}
     $('#cc').className='big mono '+(good?'ok':'bad');$('#cc').innerHTML=pretty(c)+(good?` <span style="font-size:22px;color:${rt>RT_FAST?'var(--warn)':'var(--mute)'}">${(rt/1000).toFixed(2)} s${rt>RT_SLOW?' · very slow':rt>RT_FAST?' · slow':''}</span>`:` <span style="font-size:28px">you: ${pretty(k)}</span>`);
     $('#ccb').style.width=(i/count*100)+'%';$('#ccs').textContent=`${i}/${count} · ${Math.round(ok/i*100)}%`;setTimeout(go,good?350:1100)};
-  const end=()=>{copyKey=null;save();const pct=Math.round(ok/count*100),slow=rts.filter(t=>t>RT_FAST).length;box.insertAdjacentHTML('beforeend',`<p class="msg ${test?(pct>=S.set.charPass?'ok':'bad'):''}">Score ${pct}%${rp?` (${rp} replays)`:''}${rts.length?` · avg response ${(avg(rts)/1000).toFixed(2)} s, ${slow} slow`:''}${test?(pct>=S.set.charPass?' — passed':` — need ${S.set.charPass}%`):''}</p>`);onDone&&onDone(pct)};
+  const end=()=>{copyKey=null;save();const pct=Math.round(ok/count*100),slow=rts.filter(t=>t>RT_FAST).length;box.insertAdjacentHTML('beforeend',`<p class="msg ${test?(pct>=pass?'ok':'bad'):''}">Score ${pct}%${rp?` (${rp} replays)`:''}${rts.length?` · avg response ${(avg(rts)/1000).toFixed(2)} s, ${slow} slow`:''}${test?(pct>=pass?' — passed':` — need ${pass}%`):''}</p>`);onDone&&onDone(pct)};
   $('#ccx').onclick=()=>{stopPlay();copyKey=null;c=null};replayFn=()=>{if(c&&!locked){rp++;snd()}};$('#ccr').onclick=replayFn;
+  abBind(box);D.sink=k=>{if(byPad()&&k!==' '&&k!=='\b'&&copyKey)copyKey(k)};
   go()}
 
 const itP=x=>x&&x.play||x,itA=x=>x&&x.ans||x; // item = text, or {play, ans} when what's sent differs from what to copy
 function itemCopy(box,{items,reps=1,test,onDone,o={},minutes=0}){
   const gen=GEN;let i=0,res=[],rp=0;const end0=minutes?performance.now()+minutes*60000:0;if(minutes)items=wlist(items,400)
-  box.innerHTML=`<p class="mute">${test?'Assessment: each item is sent once. Type what you copied and press Enter.':`Each item plays ${reps}×. Type it and press Enter. Missed one? Let it go and catch the next.`}</p>
+  box.innerHTML=`${abHtml()}<p class="mute">${test?'Assessment: each item is sent once. Type what you copied and press Enter, or send it back.':`Each item plays ${reps}×. Type it and press Enter, or send it back. Missed one? Let it go and catch the next.`}</p>
    <div class="row"><input type="text" id="ic" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1;min-width:200px" placeholder="Type here, Enter to submit">${rbtn('icr')}<button id="icx">Stop</button></div>
    <div class="bar" style="margin-top:10px"><i id="icb" style="width:0"></i></div><div id="icl" style="margin-top:10px"></div>`;
   const inp=$('#ic');
@@ -57,13 +70,14 @@ function itemCopy(box,{items,reps=1,test,onDone,o={},minutes=0}){
     i++;$('#icb').style.width=(end0?Math.min(100,(1-(end0-performance.now())/(minutes*60000))*100):i/items.length*100)+'%';setTimeout(go,400)};
   const end=()=>{stopPlay();inp.disabled=true;const pct=Math.round((avg(res)||0)*100);box.insertAdjacentHTML('afterbegin',`<p class="msg ${test?(pct>=S.set.wordPass?'ok':'bad'):''}">Score ${pct}%${rp?` (${rp} replays)`:''}${test?(pct>=S.set.wordPass?' — passed':` — need ${S.set.wordPass}%`):''}</p>`);onDone&&onDone(pct)};
   $('#icx').onclick=stopPlay;replayFn=()=>{if(i<items.length){rp++;play(Array(reps).fill(itP(items[i])).join(' '),o);inp.focus()}};$('#icr').onclick=replayFn;spaceOk=()=>!(items[i]&&itA(items[i]).includes(' ')&&inp.value.trim());
+  abBind(box);padInput(inp,()=>itA(items[i])||'',()=>inp.onkeydown({key:'Enter',preventDefault(){}}));
   go()}
 
 function sendSess(box,{groups,strict=true,mimic=false,hide=mimic,o={},onDone,ses}){
   /* Same rules as the MCT3 keyer: pauses never grade; a group is graded when it's complete or on the
      first wrong character. Mimic: a miss replays it (still hidden); after the second miss the answer
      shows and you send it correctly to move on (strict) or move on (not strict). First try scores. */
-  const gen=GEN;let i=0,buf='',miss=0,res=[];resetStats();D.st.ses=ses||null;
+  const gen=GEN;let i=0,buf='',miss=0,res=[];resetStats();D.st.ses=ses??null;
   box.innerHTML=`<p class="mute">${mimic?'Listen, then send it back.':'Send each group.'} ${hide?'The answer stays hidden until you\'ve sent it; after a second miss it shows. ':''}Pauses are fine: a group is graded when it's complete or a character is wrong. Send 8 dits (HH) to start a group over.</p>
    <div class="groups" id="sg"></div><div class="live" id="sl"></div><p class="msg" id="sm"></p>
    <div class="row">${mimic?'<button id="sp">Play again</button>':''}<button id="sk">Skip group</button><button id="sx">Finish now</button></div><div id="sr"></div>`;

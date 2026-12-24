@@ -5,6 +5,17 @@
 ### Docs
 - `firmware/pico/BUILD.md`: hardware build guide for the Pico H keyer: parts list, pin map and wiring diagrams by physical pin number, passive buzzer selection and settings, paddle jack identification, optional speed pot, flashing, bench test and troubleshooting.
 
+## v0.10.2 (2026-12-24)
+
+### Copy drills: answer by typing or by sending
+- Character, group, word and number copy drills (including the session tests) have an **Answer by: Typing / Sending it (paddle)** switch, remembered between sessions. Sent answers are graded when complete or on the first wrong character, the same as the keyer.
+- Guided steps say what they want: listen only, copy (type or send), or send.
+- Session 0's digit test reports against its own 80% pass mark (it said "need 90%").
+- Number-group sends now count toward session 0's sending readiness.
+
+### Lesson tiles
+- Every tile has the same structure: title and badge on one line, the characters on one line (long sets like session 0's digits and session 8's prosigns scale to fit the tile), the copy line, then sending readiness.
+
 ## v0.10.1 (2026-12-24)
 
 ### Keyer connection (front and center)
