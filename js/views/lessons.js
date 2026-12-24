@@ -15,16 +15,16 @@ function sendReady(l,p){const h=TH().filter(e=>e.ss===l.n).slice(-5),sp=[...l.ch
   if(h.length<2)return row('Not enough sends','mute',0,'Send the words back to rate this');
   const ts=avg(h.map(e=>e.ts)),cg=avg(h.map(e=>e.cg)),ok=ts>=.8,cls=ok?'ok':'warn';
   return row(ok?'On track':p.m?'Lagging copy':'Needs work',cls,Math.round(ts*100),`Timing ${Math.round(ts*100)}% · gap ${cg.toFixed(1)}u${cg<2.7?' tight':cg>4?' loose':''}${sp.length?` · spacing: ${sp.map(pretty).join(' ')}`:` · last ${h.length} sends`}`)}
-V.lessons=()=>{const tm=topMastered();return `${S.warm===today()?'':'<div class="card" style="border-color:var(--warn)">Warm up first — <a href="#warmups">do today\'s warm-up</a> before training.</div>'}${weakPanel()}<h2>Lessons</h2><p class="mute">Eight sessions in order. Pass the character test (${S.set.charPass}%) and the word assessment (${S.set.wordPass}%) to master a session and unlock the next. Anything at or below your mastery stays open.</p>
- <div class="grid">${L.map(l=>{const p=S.prog[l.n]||{},u=unlocked(l.n);return `<a class="lesson ${u?'':'lock'}" href="#lesson-${l.n}"><div class="row" style="justify-content:space-between"><b>Session ${l.n}</b><span class="badge ${p.m?'ok':u?'cur':''}">${p.m?'Mastered':u?'Open':'Locked'}</span></div>
-   <div class="ch">${pretty(l.chars.split('').join(' '))}</div><div class="mute" style="font-size:13px">Copy: chars ${p.char||0}% · words ${p.word||0}%</div>${u?sendReady(l,p):''}</a>`}).join('')}</div>
+V.lessons=()=>{const tm=topMastered();return `${weakPanel()}<h2>Lessons</h2><p class="mute">Session 0 teaches sending the numbers, then the eight K5LN sessions. Every guided session opens with a numbers listen (1→0→1). All sessions are open; pass the character test (${S.set.charPass}%, session 0: 80%) and the word assessment (${S.set.wordPass}%) to master one. Same order and rules as the MCT3 keyer.</p>
+ <div class="grid">${[L0,...L].map(l=>{const p=S.prog[l.n]||{},u=unlocked(l.n);return `<a class="lesson ${u?'':'lock'}" href="#lesson-${l.n}"><div class="row" style="justify-content:space-between"><b>Session ${l.n}${l.n?'':' · Numbers'}</b><span class="badge ${p.m?'ok':u?'cur':''}">${p.m?'Mastered':u?'Open':'Locked'}</span></div>
+   <div class="ch">${pretty(l.chars.split('').join(' '))}</div><div class="mute" style="font-size:13px">Copy: ${l.n?`chars ${p.char||0}% · words ${p.word||0}%`:`digits ${p.char||0}% (pass 80%)`}</div>${u&&l.n?sendReady(l,p):''}</a>`}).join('')}</div>
  <p class="mute" style="margin-top:14px">${tm===8?'All eight sessions mastered — QSO copy is open on the Practice tab.':`Highest mastered: ${tm||'none yet'}.`}</p>`};
-V.lesson=n=>{const l=L[n-1];if(!l)return V.lessons();if(!unlocked(n))return `<div class="card"><h2>Session ${n} is locked</h2><p>Master session ${n-1} first.</p><a href="#lessons">Back to lessons</a></div>`;
+V.lesson=n=>{if(n===0)return lesson0();const l=L[n-1];if(!l)return V.lessons();
   const p=P(n),pool=[...cum(n)],w=lessonItems(l,'words'),c=lessonItems(l,'calls'),nm=lessonItems(l,'nums');
   setTimeout(()=>bindLesson(l,pool,w,c,nm));
   return `<a href="#lessons">← Lessons</a><h2 style="margin-top:8px">Session ${n}</h2>
   <div class="card" style="border-color:var(--acc)"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Today's session</h3><button class="pri" id="lrun">Run today's session</button></div>
-   <p class="mute" style="margin:6px 0 0">Steps through warm-up, new characters, grouped copy, words and sending in order, then tells you if you're ready for the test. Skip any step. The sections below stay available.</p><div id="lrb" style="margin-top:10px"></div></div>
+   <p class="mute" style="margin:6px 0 0">Steps through the numbers listen, new characters, grouped copy, words and sending in order, then tells you if you're ready for the test. Skip any step. The sections below stay available.</p><div id="lrb" style="margin-top:10px"></div></div>
   <div class="card"><h3>New characters</h3><p class="mute">Click to hear it ${S.set.charReps}× at ${S.set.wpm} wpm (spaced so you can send it back). Say it in your head, then send it.${[...l.chars].some(ch=>IAMBIC.includes(ch))?' Iambic characters marked ◆ — use the squeeze (Mode B).':''}</p>
    <div class="keys">${[...l.chars].map(ch=>`<button class="kc" data-p="${esc(ch)}"><b>${pretty(ch)}${IAMBIC.includes(ch)?'<sup style="font-size:13px">◆</sup>':''}</b><span>${sounds(ch)}</span></button>`).join('')}</div>
    <div class="row" style="margin-top:12px"><button id="lsend">Listen &amp; send back (${S.set.charReps}× each)</button></div></div>
@@ -40,7 +40,7 @@ function bindLesson(l,pool,w,c,nm){
   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>play(Array(S.set.charReps).fill(b.dataset.p).join(' '),{eff:5}));
   const box=$('#lcb'),wb=$('#lwb'),sb=$('#lsb');const p=P(l.n);
   const check=()=>{if(p.char>=S.set.charPass&&p.word>=S.set.wordPass&&!p.m){p.m=true;save();(box.closest('main')).insertAdjacentHTML('afterbegin',`<div class="card" style="border-color:var(--ok)"><h3 style="color:var(--ok)">Session ${l.n} mastered</h3>${l.n<8?`<a href="#lesson-${l.n+1}">Go to session ${l.n+1} →</a>`:'All sessions complete.'}</div>`)}};
-  $('#lsend').onclick=()=>sendSess(sb,{groups:[...l.chars].flatMap(ch=>Array(S.set.charReps).fill(ch)),mimic:true,ses:l.n});
+  $('#lsend').onclick=()=>sendSess(sb,{groups:[...l.chars].flatMap(ch=>Array(S.set.charReps).fill(ch)),mimic:true,hide:false,ses:l.n});
   $('#lgp').onclick=()=>groupCopy(box,{pool,fresh:l.chars,size:S.set.grpSize,minutes:S.set.grpMin});
   $('#lcp').onclick=()=>charCopy(box,{pool,fresh:l.chars,count:25});
   $('#lct').onclick=()=>charCopy(box,{pool,fresh:l.chars,count:S.set.charN,test:true,onDone:s=>{p.char=Math.max(p.char,s);save();check()}});
@@ -54,9 +54,8 @@ function bindLesson(l,pool,w,c,nm){
 /* ---------- guided session: same drills, in order ---------- */
 function runSession(box,l,pool,w){const p=P(l.n);let k=-1;
   const steps=[
-   {t:'Warm-up',run:b=>{if(S.warm===today()){b.innerHTML='<p class="msg ok">Today\'s warm-up is done.</p>';return true}
-     b.innerHTML='<p style="margin:0">Do today\'s CW Academy warm-up first (numbers plus the four Warm Up lines): <a href="#warmups">open warm-ups</a>, then come back. Or skip it.</p>'}},
-   {t:'New characters: listen and send back',run:(b,done)=>sendSess(b,{groups:[...l.chars].flatMap(ch=>Array(S.set.charReps).fill(ch)),mimic:true,onDone:done,ses:l.n})},
+   {t:'Numbers: listen 1→0→1',run:(b,done)=>numListen(b,done)},
+   {t:'New characters: listen and send back',run:(b,done)=>sendSess(b,{groups:[...l.chars].flatMap(ch=>Array(S.set.charReps).fill(ch)),mimic:true,hide:false,onDone:done,ses:l.n})},
    {t:`Grouped copy (${S.set.grpMin} min)`,run:(b,done)=>groupCopy(b,{pool,fresh:l.chars,size:S.set.grpSize,minutes:S.set.grpMin,onDone:pct=>{p.gc=pct;p.gcd=today();save();done()}})},
    {t:`Word sounds 3× (${S.set.wordMin} min)`,run:(b,done)=>itemCopy(b,{items:w,reps:3,minutes:S.set.wordMin,onDone:done})},
    {t:`Word sounds 1× (${S.set.wordMin} min)`,run:(b,done)=>itemCopy(b,{items:w,reps:1,minutes:S.set.wordMin,onDone:done})},
@@ -70,6 +69,40 @@ function runSession(box,l,pool,w){const p=P(l.n);let k=-1;
      <div class="bar" style="margin:8px 0 12px"><i style="width:${(k+1)/steps.length*100}%"></i></div><div id="rsb"></div>`;
     const b=$('#rnx'),done=()=>{if(b.isConnected){b.className='pri';b.textContent=k<steps.length-1?'Next step →':'Finish'}};
     b.onclick=next;if(steps[k].run($('#rsb'),done)===true)done()};
+  next()}
+
+/* ---------- session 0: numbers ---------- */
+function lesson0(){const l=L0,p=P(0),pool=[...l.chars],nm=lessonItems(l,'nums'),reps=[...l.chars].map(d=>d.repeat(5));
+  const check=s=>{p.char=Math.max(p.char,s);if(p.char>=80&&!p.m){p.m=true;toast('Session 0 mastered. <a href="#lesson-1">Go to session 1 →</a>')}save()};
+  setTimeout(()=>{const b=id=>$(id);
+    b('#n0l').onclick=()=>{teardown();numListen(b('#n0lb'))};
+    b('#n0s').onclick=()=>{teardown();repSend(b('#n0sb'),{toks:reps})};
+    b('#n0c').onclick=()=>{teardown();charCopy(b('#n0cb'),{pool,count:25})};
+    b('#n0t').onclick=()=>{teardown();charCopy(b('#n0cb'),{pool,count:20,test:true,onDone:check})};
+    b('#n0g').onclick=()=>{teardown();itemCopy(b('#n0gb'),{items:shuffle(nm).slice(0,10),reps:1})};
+    b('#n0gs').onclick=()=>{teardown();sendSess(b('#n0gb'),{groups:shuffle(nm).slice(0,8),mimic:true,strict:true,ses:0})};
+    b('#lrun').onclick=()=>{teardown();run0(b('#lrb'),pool,nm,reps,check)};
+    if(/-run$/.test(location.hash)){history.replaceState(null,'','#lesson-0');b('#lrun').click()}});
+  return `<a href="#lessons">← Lessons</a><h2 style="margin-top:8px">Session 0 · Numbers</h2>
+  <div class="card" style="border-color:var(--acc)"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Today's session</h3><button class="pri" id="lrun">Run today's session</button></div>
+   <p class="mute" style="margin:6px 0 0">Numbers listen, send each digit 5 times, the digit test (pass 80%), then whole-number groups. Skip any step.</p><div id="lrb" style="margin-top:10px"></div></div>
+  <div class="card"><h3>Numbers listen</h3><button id="n0l">Listen 1→0→1 (10× each)</button><div id="n0lb" style="margin-top:10px"></div></div>
+  <div class="card"><h3>Send each digit 5×</h3><p class="mute">No clock: a wrong digit starts that digit's count over. HH starts the group over.</p><button id="n0s">Start</button><div id="n0sb" style="margin-top:10px"></div></div>
+  <div class="card"><div class="row" style="justify-content:space-between"><h3>Digit copy</h3><span class="badge ${p.char>=80?'ok':''}">best ${p.char}%</span></div>
+   <div class="row"><button id="n0c">Practice (25)</button><button class="pri" id="n0t">Take test (20)</button></div><div id="n0cb" style="margin-top:12px"></div></div>
+  <div class="card"><h3>Number groups</h3><p class="mute mono" style="font-size:14px">${nm.join(' ')}</p><div class="row"><button id="n0g">Copy (10)</button><button id="n0gs">Send back (8)</button></div><div id="n0gb" style="margin-top:12px"></div></div>`}
+function run0(box,pool,nm,reps,check){let k=-1;
+  const steps=[
+   {t:'Numbers: listen 1→0→1',run:(b,done)=>numListen(b,done)},
+   {t:'Send each digit 5×',run:(b,done)=>repSend(b,{toks:reps,onDone:done})},
+   {t:'Digit test (20, pass 80%)',run:(b,done)=>charCopy(b,{pool,count:20,test:true,onDone:s=>{check(s);done()}})},
+   {t:'Number groups: copy',run:(b,done)=>itemCopy(b,{items:shuffle(nm).slice(0,10),reps:1,onDone:done})},
+   {t:'Number groups: send back',run:(b,done)=>sendSess(b,{groups:shuffle(nm).slice(0,8),mimic:true,strict:true,onDone:done,ses:0})}];
+  const next=()=>{teardown();k++;if(k>=steps.length){box.innerHTML=`<p class="msg ok">Session complete.${mastered(0)?' <a href="#lesson-1">Go to session 1 →</a>':''}</p>`;return}
+    box.innerHTML=`<div class="row" style="justify-content:space-between"><b>Step ${k+1} of ${steps.length}: ${esc(steps[k].t)}</b><button id="rnx">${k<steps.length-1?'Skip →':'Finish'}</button></div>
+     <div class="bar" style="margin:8px 0 12px"><i style="width:${(k+1)/steps.length*100}%"></i></div><div id="rsb"></div>`;
+    const b=$('#rnx'),done=()=>{if(b.isConnected){b.className='pri';b.textContent=k<steps.length-1?'Next step →':'Finish'}};
+    b.onclick=next;steps[k].run($('#rsb'),done)};
   next()}
 
 tab('lessons','Lessons',20);

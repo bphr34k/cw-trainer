@@ -1,5 +1,5 @@
 /* CW Trainer: drills
-   Reusable drill engines: groupCopy, charCopy, itemCopy, sendSess. Views call these. */
+   Reusable drill engines: groupCopy, charCopy, itemCopy, sendSess, repSend, numListen. Views call these. */
 let cleanup=[];
 let replayFn=null,spaceOk=null;
 const rbtn=id=>`<button id="${id}" title="Replay (spacebar)">↻ Replay (space)</button>`;
@@ -59,30 +59,71 @@ function itemCopy(box,{items,reps=1,test,onDone,o={},minutes=0}){
   $('#icx').onclick=stopPlay;replayFn=()=>{if(i<items.length){rp++;play(Array(reps).fill(itP(items[i])).join(' '),o);inp.focus()}};$('#icr').onclick=replayFn;spaceOk=()=>!(items[i]&&itA(items[i]).includes(' ')&&inp.value.trim());
   go()}
 
-function sendSess(box,{groups,strict=true,mimic=false,o={},onDone,ses}){
-  const gen=GEN;let i=0,buf='',first=true,res=[];resetStats();D.st.ses=ses||null;
-  box.innerHTML=`<p class="mute">${mimic?'Listen, then send it back to mimic the sound.':'Send each group.'} ${strict?'A group must be sent without error — otherwise start it again.':''} A group completes as soon as it's right; a pause mid-group is fine. Wrong character? Pause, then resend the group, or send 8 dits to erase.</p>
+function sendSess(box,{groups,strict=true,mimic=false,hide=mimic,o={},onDone,ses}){
+  /* Same rules as the MCT3 keyer: pauses never grade; a group is graded when it's complete or on the
+     first wrong character. Mimic: a miss replays it (still hidden); after the second miss the answer
+     shows and you send it correctly to move on (strict) or move on (not strict). First try scores. */
+  const gen=GEN;let i=0,buf='',miss=0,res=[];resetStats();D.st.ses=ses||null;
+  box.innerHTML=`<p class="mute">${mimic?'Listen, then send it back.':'Send each group.'} ${hide?'The answer stays hidden until you\'ve sent it; after a second miss it shows. ':''}Pauses are fine: a group is graded when it's complete or a character is wrong. Send 8 dits (HH) to start a group over.</p>
    <div class="groups" id="sg"></div><div class="live" id="sl"></div><p class="msg" id="sm"></p>
    <div class="row">${mimic?'<button id="sp">Play again</button>':''}<button id="sk">Skip group</button><button id="sx">Finish now</button></div><div id="sr"></div>`;
+  const shown=j=>!hide||j<i||(j===i&&miss>=2);
   /* chips are built once and updated in place so a flash animation isn't restarted by every redraw */
-  const draw=()=>{const sg=$('#sg');if(sg.children.length!==groups.length)sg.innerHTML=groups.map(g=>`<span class="g">${pretty(g)}</span>`).join('');
-    [...sg.children].forEach((el,j)=>{el.className=`g ${j<i?(res[j]?'ok':'bad'):j===i?'cur':''} ${el.dataset.f||''}`;el.onanimationend=()=>{delete el.dataset.f;el.classList.remove('fok','fbad')}});
-    $('#sl').innerHTML=pretty(buf)||'<span class="mute">…</span>';$('#sl').classList.toggle('err',!!buf&&!groups[i]?.startsWith(buf))};
-  const msg=(t,c='')=>{$('#sm').className='msg '+c;$('#sm').textContent=t};
-  /* mimic: if nothing is keyed within a few seconds after the cue, count it as missed and move on */
-  const cue=()=>{if(gen!==GEN||!mimic||i>=groups.length)return;const k=i;clearTimeout(missT);
-    play(groups[k],o).then(f=>{if(!f||gen!==GEN||i!==k)return;mark0=D.st.marks.length;
-      missT=setTimeout(()=>{if(gen===GEN&&i===k&&!buf&&D.st.marks.length===mark0){msg('Missed: listen and send it back','bad');adv(false)}},3000+groups[k].length*600)})};
-  cleanup.push(()=>clearTimeout(missT));
-  let flagged=false,missT=0,mark0=0;
+  const draw=()=>{const sg=$('#sg');if(sg.children.length!==groups.length)sg.innerHTML=groups.map(()=>'<span class="g"></span>').join('');
+    [...sg.children].forEach((el,j)=>{const t=shown(j)?pretty(groups[j]):'?';if(el.dataset.t!==t){el.innerHTML=t;el.dataset.t=t}
+      el.className=`g ${j<i?(res[j]?'ok':'bad'):j===i?'cur':''} ${el.dataset.f||''}`;el.onanimationend=()=>{delete el.dataset.f;el.classList.remove('fok','fbad')}});
+    $('#sl').innerHTML=pretty(buf)||'<span class="mute">…</span>'};
+  const msg=(t,c='')=>{$('#sm').className='msg '+c;$('#sm').innerHTML=t};
+  const cue=()=>{if(gen!==GEN||!mimic||i>=groups.length)return;play(groups[i],o)};
   const fl=(j,ok)=>{const el=$('#sg')?.children[j],cls=ok?'fok':'fbad';if(!el)return;el.classList.remove('fok','fbad');void el.offsetWidth;el.dataset.f=cls;el.classList.add(cls);
     const sl=$('#sl');if(sl){sl.classList.remove('fok','fbad');void sl.offsetWidth;sl.classList.add(cls);sl.onanimationend=()=>sl.classList.remove('fok','fbad')}};
-  const adv=(ok,echoed=ok)=>{clearTimeout(missT);const j=i;res[i]=ok;i++;first=true;buf='';flagged=false;draw();fl(j,echoed);if(i>=groups.length)finish();else setTimeout(cue,500)};
-  D.sink=c=>{if(i>=groups.length)return;
-    if(c==='\b'){buf='';flagged=false;msg('Erased — send the group again');return draw()}
-    const tg=groups[i];
-    if(c===' '){if(!buf||(tg.startsWith(buf)&&buf.length<tg.length))return;first=false;msg(`You sent ${buf} — ${strict?'start the group again':'moving on'}`,'bad');if(strict){buf='';flagged=false;draw()}else adv(false);return}
-    buf+=c;clearTimeout(missT);if(!tg.startsWith(buf)&&tg.startsWith(buf.slice(0,-1)))hitS(tg[buf.length-1],false);if(!tg.startsWith(buf)&&!flagged){flagged=true;fl(i,false)}if(buf===tg){[...tg].forEach(x=>hitS(x,true));save();msg('✓','ok');adv(first,true);return}draw()};
+  const adv=ok=>{const j=i;res[i]=ok;i++;miss=0;buf='';draw();fl(j,ok);if(i>=groups.length)finish();else setTimeout(cue,500)};
+  D.sink=c=>{if(i>=groups.length||c===' ')return;  // pauses never grade
+    if(c==='\b'){buf='';msg('Erased — send the group again');return draw()}
+    const tg=groups[i];buf+=c;
+    if(!tg.startsWith(buf)){hitS(tg[buf.length-1],false);save();miss++;fl(i,false);const was=buf;buf='';
+      if(!strict&&miss>=2){msg(`It was <b class="mono">${pretty(tg)}</b>`,'bad');return setTimeout(()=>{if(gen===GEN)adv(false)},1200)}
+      msg(miss>=2&&hide?`You sent ${pretty(was)} — it was <b class="mono">${pretty(tg)}</b>, send it`:`You sent ${pretty(was)} — again`,'bad');draw();
+      if(mimic)setTimeout(()=>{if(gen===GEN)cue()},900);return}
+    if(buf===tg){[...tg].forEach(x=>hitS(x,miss===0));save();msg('✓','ok');return adv(miss===0)}
+    draw()};
   const finish=()=>{D.sink=null;const acc=res.length?res.filter(Boolean).length/groups.length:0;$('#sr').innerHTML=`<h3 style="margin-top:14px">Results</h3><p>${res.filter(Boolean).length} of ${groups.length} groups right on the first try.</p>`+report(D.st,acc);onDone&&onDone(acc)};
   $('#sk').onclick=()=>{if(i<groups.length)adv(false)};$('#sx').onclick=()=>{i=groups.length;draw();finish()};if($('#sp'))$('#sp').onclick=cue;
   draw();cue()}
+
+/* Forgiving send (warm-ups, digit sending): no clock and no word spaces. The expected character shows
+   large. Repeated groups (11111) count correct characters and a wrong one resets the count; mixed
+   groups (ABCDEF, words) hold your place until the right character. HH restarts the group.
+   A finished group moves on by itself. onDone(cleanFraction). */
+function repSend(box,{toks,o={},onDone}){
+  const gen=GEN;let i=0,pos=0,err=false,errAny=false,clean=0,lock=false;resetStats();
+  box.innerHTML=`<div class="groups" id="rg"></div>
+   <div class="row" style="align-items:center;gap:18px;margin:6px 0"><b class="mono" id="rbig" style="font-size:54px;min-width:60px;text-align:center"></b><div><div id="rcount" class="mute"></div><div class="msg" id="rmsg"></div></div></div>
+   <div class="row"><button id="rl">Hear it</button><button id="rk">Skip group</button><button id="rx">Finish</button></div><div id="rres"></div>`;
+  const same=t=>[...t].every(c=>c===t[0]);
+  const draw=()=>{const rg=$('#rg');if(!rg)return;if(rg.children.length!==toks.length)rg.innerHTML=toks.map(t=>`<span class="g">${pretty(t)}</span>`).join('');
+    [...rg.children].forEach((el,j)=>el.className=`g ${j<i?'ok':j===i?'cur':''}`);
+    const t=toks[i]||'';$('#rbig').innerHTML=lock?'✓':pretty(t[pos]||'');
+    $('#rcount').textContent=t?`${pos}/${t.length}${same(t)?' in a row':''}`:'';
+    $('#rmsg').className='msg '+(err?'bad':lock?'ok':'');$('#rmsg').textContent=lock?'Good!':err?(same(t)?'Again from 0':'Try again'):'Send it'};
+  const next=()=>{if(gen!==GEN)return;if(!errAny)clean++;i++;pos=0;err=false;errAny=false;lock=false;if(i>=toks.length)return fin();draw()};
+  const fin=()=>{D.sink=null;i=toks.length;draw();$('#rbig').innerHTML='';$('#rcount').textContent='';
+    $('#rres').innerHTML=`<p class="msg ok">${clean} of ${toks.length} groups clean.</p>`+report(D.st,toks.length?clean/toks.length:0);onDone&&onDone(toks.length?clean/toks.length:0)};
+  D.sink=c=>{if(i>=toks.length||lock||c===' ')return;const t=toks[i];
+    if(c==='\b'){pos=0;err=false;return draw()}
+    if(c===t[pos]){hitS(c,true);err=false;pos++;if(pos>=t.length){lock=true;save();draw();setTimeout(next,600)}else draw()}
+    else{hitS(t[pos],false);save();err=true;errAny=true;if(same(t))pos=0;draw()}};
+  $('#rl').onclick=()=>{if(toks[i])play(toks[i],o)};$('#rk').onclick=()=>{if(i<toks.length){errAny=true;lock=false;next()}};$('#rx').onclick=fin;
+  cleanup.push(()=>{D.sink=null});draw()}
+
+/* Numbers listen: 1 to 0 and back to 1, each digit 10 times, at 30 wpm characters / 22 wpm spacing
+   (K5LN manual). Listen only; the digit being sent shows large. */
+const NUMLISTEN=[...'1234567890987654321'].flatMap(d=>Array(10).fill(d));
+function numListen(box,onDone){const gen=GEN;
+  box.innerHTML=`<p class="mute">Listen only: 1 to 0 and back to 1, each digit 10 times, at 30 wpm (22 effective), about 3½ minutes. Say each number in your head.</p>
+   <div class="row" style="align-items:center;gap:18px"><b class="mono" id="nlb" style="font-size:54px;min-width:60px;text-align:center">·</b><div class="mute" id="nlc">starting…</div></div>
+   <div class="bar" style="margin:8px 0"><i id="nlp" style="width:0"></i></div><div class="row"><button id="nls">Skip</button></div>`;
+  $('#nls').onclick=()=>{stopPlay();onDone&&onDone()};
+  play(NUMLISTEN.join(' ')+' ',{wpm:30,eff:22,onTok:k=>{if(gen!==GEN||!$('#nlb'))return;$('#nlb').textContent=NUMLISTEN[k];
+    $('#nlc').textContent=`${k%10+1}/10 · digit ${Math.floor(k/10)+1} of 19`;$('#nlp').style.width=((k+1)/NUMLISTEN.length*100)+'%'}})
+   .then(full=>{if(gen===GEN&&full){$('#nlc').textContent='Done';onDone&&onDone()}})}

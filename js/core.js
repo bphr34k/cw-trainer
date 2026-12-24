@@ -22,8 +22,9 @@ const today=()=>{const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const P=n=>S.prog[n]||(S.prog[n]={char:0,word:0,m:false});
 const mastered=n=>!!(S.prog[n]&&S.prog[n].m);
-const unlocked=n=>n===1||mastered(n-1);
+const unlocked=n=>true; /* all sessions stay open (same as the MCT3 keyer); mastery is still tracked */
 const topMastered=()=>{let m=0;for(const l of L)if(mastered(l.n))m=l.n;else break;return m};
+const curSession=()=>{if(!mastered(0))return 0;for(const l of L)if(!mastered(l.n))return l.n;return 8}; /* first session not yet mastered */
 
 
 /* ---------- tab registry ----------

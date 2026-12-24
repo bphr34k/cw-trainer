@@ -1,13 +1,13 @@
 # CW Trainer
 
-A browser-based Morse code (CW) trainer: Koch-style lessons with mastery gating, CW Academy daily sending warm-ups, and a paddle decoder that grades both *what* you send and *how* you send it.
+A browser-based Morse code (CW) trainer: Koch-style lessons with mastery tracking, a scalable CW Academy sending warm-up, and a paddle decoder that grades both *what* you send and *how* you send it.
 
 **Live:** https://bphr34k.github.io/cw-trainer/
 
 ## Features
 
-- **Lessons**: eight sessions following K5LN's Koch-method manual. Pass the character test and word assessment to unlock the next session. **Run today's session** walks through the drills in order (warm-up, new characters, grouped copy, words, sending) and says when you're ready for the test.
-- **Daily warm-ups**: CW Academy "Everyday Send Code" (WR7Q) numbers, warm-up, exercise and drill lines, sent and graded.
+- **Lessons**: Session 0 (numbers), then eight sessions following K5LN's Koch-method manual. All sessions are open; pass the character test and word assessment to master one. **Run today's session** walks through the drills in order (numbers listen 1→0→1, new characters, grouped copy, words, sending) and says when you're ready for the test. Same order and rules as the MCT3 keyer.
+- **Warm-up**: one warm-up with a level picker: up to your current session (numbers plus the letters you know) or the full CW Academy "Everyday Send Code" (WR7Q). Forgiving sending: no clock, no word spaces.
 - **Send / decoder**: built-in iambic A/B keyer, straight-key and external-keyer modes, live decode, and spacing/timing grading with a keying timeline.
 - **Weak spots**: per-character copy, send and spacing tracking that weights every drill. A character needs repeated misses (or repeatedly bad spacing before it) to be flagged, and a mix-up pair needs to repeat.
 - **Timing history**: every graded send is logged; the Send tab shows the trend of timing score and character spacing.

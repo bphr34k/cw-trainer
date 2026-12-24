@@ -5,6 +5,27 @@
 ### Docs
 - `firmware/pico/BUILD.md`: hardware build guide for the Pico H keyer: parts list, pin map and wiring diagrams by physical pin number, passive buzzer selection and settings, paddle jack identification, optional speed pot, flashing, bench test and troubleshooting.
 
+## v0.10.0 (2026-12-24)
+
+Matches the learning order and rules of the MCT3 keyer (firmware/mct3).
+
+### Lessons
+- New **Session 0: Numbers**: numbers listen, send each digit 5 times, digit test (20, pass 80%), whole-number groups (copy and send back). Decimals and punctuation wait for their lessons (. in 3, ? in 4, / in 5, comma in 7).
+- Every guided session opens with a **numbers listen**: 1→0→1, each digit 10 times, 30 wpm characters / 22 wpm spacing, the digit shown large; skippable. It replaces the "do today's warm-up first" step and banner.
+- All sessions are open. Mastery is still tracked and shown.
+- The page opens on Lessons instead of Warm-ups.
+
+### Listen and send back
+- Same rules as the keyer: pauses never grade; a group is graded when it's complete or on the first wrong character. The answer stays hidden; a first miss replays it, after a second miss it shows and you send it correctly to move on. Only first tries score. The 3-second "missed" timer is gone. New characters (the intro) stay visible.
+
+### Warm-up
+- One warm-up with a level picker: Up to session 0-8 (1 to 0, a 5-group of each learned letter, a mixed line) or Full CW Academy. The level is remembered; Full is always available.
+- Forgiving sending: no clock, no word spaces, the expected character shown large; repeated groups (11111) reset the count on a wrong character, mixed groups hold your place; HH restarts the group; finished groups move on by themselves.
+- Moved after Practice in the tab order.
+
+### Timing lab
+- Setup text covers both keyers: the MCT3 (C++) has one serial port; the CircuitPython Pico uses its second (data) port.
+
 ## v0.9.1 (2026-12-11)
 
 ### Fix: key click
