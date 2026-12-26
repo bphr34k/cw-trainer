@@ -3,7 +3,7 @@
 #include <Arduino.h>
 #include <pico/util/queue.h>
 
-#define FW_VERSION "mct3-r2.1"
+#define FW_VERSION "mct3-r2.2"
 
 // ---- pins (RP2040-Zero, see WIRING.md) ----
 constexpr uint8_t PIN_DIT    = 14;  // jack TIP   (dit paddle)
@@ -34,7 +34,7 @@ struct Settings {
   uint8_t  volPct;     // PWM duty %, 1..50
   uint8_t  cwpm;       // trainer playback character speed, 10..40
   uint8_t  ewpm;       // trainer playback effective (Farnsworth) speed, 5..cwpm
-  uint8_t  bigText;    // keyer screen: 0 = 4 lines x 16, 1 = 3 lines x 8 double size
+  uint8_t  bigText;    // 0 = small, 1 = large: keyer text 3 lines x 8, lessons full screen with click = pause
   uint8_t  autoClr;    // keyer screen auto clear: 0 off, 1 = 15 s, 2 = 30 s, 3 = 60 s
   uint8_t  showCall;   // keyer screen top line: 1 = callsign (double size), 0 = status
   char     call[11];   // operator callsign, A-Z 0-9 /

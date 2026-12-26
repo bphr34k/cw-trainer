@@ -10,7 +10,7 @@ same content and pass marks as the web trainer (`content.h` is generated from `j
 Paddles = L/R-Ctrl; None), serial timing for the web trainer's Timing lab, OLED status, knob menu,
 decoded text, and settings saved to flash. No rig key-out (GP9 is reserved for it).
 
-Code: `main.cpp` (entry points), `keyer.cpp` (core 1: keyer + trainer playback), `link.cpp` (USB), `ui.cpp` (screen, knob, decoder), `app.cpp` (menu and trainer), `store.cpp` (flash), `morse.cpp`, `content.h`. `mct3.ino` is intentionally empty.
+Code: `main.cpp` (entry points), `keyer.cpp` (core 1: keyer + trainer playback), `link.cpp` (USB), `ui.cpp` (screen, knob, decoder), `app.cpp` (menu and trainer), `store.cpp` (flash), `morse.cpp`, `content.h`, `bigfont.h` (full-screen characters). `mct3.ino` is intentionally empty.
 
 Wiring: see [WIRING.md](WIRING.md).
 
@@ -84,7 +84,23 @@ lessons (period in session 3, ? in 4, / in 5, comma in 7).
 **Sessions 1-8** run: numbers listen, new characters (send each back twice), 20 characters, 5 four-character
 groups, 10 words, then calls and numbers. Mastery: 90 % characters and 70 % words, first try only.
 Calls and numbers get their own score and never decide mastery. All sessions stay open; mastery is
-shown on the list. In a lesson, turning the knob skips to the next step.
+shown on the list. In a lesson, turning the knob skips to the next step (Large text adds pause and back, below).
+
+**Lessons in Large text (Settings > Text > Large):** the instructions go away and the character fills the
+blue part of the screen. The two yellow lines keep only where you are and what's happening. The knob
+works like a player:
+
+| Knob | Listening, sending digits, new characters | Scored drills (chars, groups, words, calls) |
+|---|---|---|
+| Click | Pause / resume | Pause / resume |
+| Turn right | Next digit or character | Next step |
+| Turn left | Back one | Hear it again |
+| Hold | Back to the lesson list | Back to the lesson list |
+
+Paused shows a pause symbol; resuming shows a play symbol for 0.8 s, then the character, then the sound
+starts the current item over. A pause never counts against you, and sending while paused isn't graded. A
+half-sent group starts over. One spin of the knob never crosses more than one step. In drills the answer
+shows as `?`, then as the characters you've sent correctly. Small text keeps the original screens and knob.
 
 **Listen and send back (and lessons):** the answer stays hidden until you've sent it. Pauses never count
 against you: an answer is graded only when it's complete or a character is wrong. A first miss replays it;
@@ -112,7 +128,7 @@ again halves that call's points. Only full runs count toward the best score and 
 Key speed 10-40 wpm · Reset progress (click, turn to YES, click; clears lesson scores and mastery, keeps settings) · Mode (Iambic B / A, Straight) · Call (click to enter: send it with the paddle,
 or turn to dial each letter, click for the next letter, click past the end or hold to save) · Top line
 (Call = your callsign in double size on the keyer screen, or Status) · Text (Small 4x16 / Large 3x8
-on the keyer screen) · Auto clear (Off / 15 / 30 / 60 s) · Copy char and Copy eff (trainer playback
+on the keyer screen; Large also gives full-screen lessons) · Auto clear (Off / 15 / 30 / 60 s) · Copy char and Copy eff (trainer playback
 speed, Farnsworth; default 20/15) · Tone 400-1000 Hz · Volume 1-50 % · Sidetone · Swap pad ·
 USB out (Keyed / Paddles / None) · Buzzer polarity.
 

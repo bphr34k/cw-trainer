@@ -4,6 +4,7 @@
 // Controls: hold the knob 1 s = back one level (from the keyer, back = the menu). Lists: turn to move
 // (wraps around), click to choose. Settings: click to edit a value, turn to change it, click to finish.
 // In the drills: click = play it again, turn = skip ahead (in a lesson, to the next step).
+// Lessons with Text = Large: full-screen character, click = pause / resume, turn = forward / back.
 //
 // Learning order (from the K5LN manual):
 //   Every lesson opens with a numbers listen: 1 to 0 and back to 1, each digit 10 times, at
@@ -67,7 +68,13 @@ static void loadToks(const char *list, const char *pool) {  // split, keep the o
 
 // ---------------------------------------------------------------- playback helper
 static uint32_t s_playSeq = 0;
+enum Pause { RUNNING, PAUSED, RESUMING };  // lessons in Large text
+static Pause s_pause = RUNNING;
+static uint32_t s_holdAt = 0, s_holdMs = 0;  // short silence before the next playback (after a resume or a turn)
+static void playHold(uint32_t ms) { s_holdAt = millis(); s_holdMs = ms; }
 static bool playText(const char *t, uint8_t cw, uint8_t ew) {
+  if (s_pause != RUNNING) return false;
+  if (s_holdMs) { if (millis() - s_holdAt < s_holdMs) return false; s_holdMs = 0; }
   if (g_play.state != PLAY_IDLE || uiKeyBusy()) return false;
   strncpy(g_play.text, t, sizeof g_play.text - 1);
   g_play.text[sizeof g_play.text - 1] = 0;
@@ -93,10 +100,14 @@ struct Echo {
   bool oneShot;   // games: one try, a miss ends the item
   uint8_t cw, ew; // playback speed
   int replays;    // clicks to hear it again
+  bool pend;      // playback wanted, waiting for the player or the key to be free
 };
 static Echo E;
 
-static void echoPlay() { if (playText(E.item, E.cw, E.ew)) E.st = E_PLAY; }
+static void echoPlay() {
+  E.pend = !playText(E.item, E.cw, E.ew);
+  if (!E.pend) E.st = E_PLAY;
+}
 static void echoBegin(const char *item, bool hide, bool autoPlay, uint8_t cw = 0, uint8_t ew = 0, bool oneShot = false) {
   memset(&E, 0, sizeof E);
   strncpy(E.item, item, sizeof E.item - 1);
@@ -115,7 +126,7 @@ static void echoResult(bool ok) {
 }
 static void echoChar(char c) {
   if (E.st == E_PLAY) E.st = E_WAIT;  // the operator cut the playback short with the paddle
-  if (E.st != E_WAIT) return;
+  if (E.st != E_WAIT || E.pend) return;
   if (c == ' ') return;                              // pauses never grade
   if (c == '^') { E.ng = 0; E.got[0] = 0; return; }  // HH: start this item over, no penalty
   if (E.ng == 0) E.rtMs = (uint32_t)((uiLetterStart() > E.playEnd ? uiLetterStart() - E.playEnd : 0) / 1000);
@@ -131,6 +142,7 @@ static void echoChar(char c) {
 }
 // returns true once when the item is finished (sent correctly)
 static bool echoService(const Input &in) {
+  if (E.st == E_WAIT && E.pend) echoPlay();
   if (E.st == E_PLAY && playDone()) { E.st = E_WAIT; E.playEnd = g_play.endUs; }
   if (in.click && E.st != E_RESULT && E.ng == 0) { E.replays++; echoPlay(); }
   if (E.st == E_RESULT) {
@@ -159,7 +171,7 @@ static void echoDrawBody() {  // rows 1-4
 // ---------------------------------------------------------------- repeat engine (send what's shown, no clock)
 // Word spaces are ignored. Repeated groups (11111) count correct characters and a wrong one resets the
 // count; mixed groups (ABCDEF, words) hold your place until the right character. HH restarts the group.
-struct Rep { char item[24]; int pos; bool same, err, errAny; uint32_t at; };
+struct Rep { char item[24]; int pos; bool same, err, errAny; uint32_t at; bool pend; };
 static Rep P;
 static void repBegin(const char *item) {
   memset(&P, 0, sizeof P);
@@ -341,6 +353,7 @@ struct LessonRun {
   char pool[48];
 };
 static LessonRun R;
+static bool s_turnLock = false;  // large lessons: a step was just crossed, ignore the rest of this spin
 
 static void lessonItem();
 static void lessonStep(int step) {
@@ -378,6 +391,7 @@ static void lessonStep(int step) {
 static void lessonStart(int n) {
   memset(&R, 0, sizeof R);
   R.n = n; poolFor(n, R.pool);
+  s_pause = RUNNING; s_holdMs = 0; s_turnLock = false;
   lessonStep(S_NUMLISTEN);
 }
 static void lessonItem() {
@@ -428,7 +442,112 @@ static void lessonService(const Input &in) {
   if (R.total >= STEPN[R.step]) { lessonFinishStep(); return lessonStep(R.step + 1); }
   lessonItem();
 }
+
+// ---- lessons in Large text: one full-screen character, knob = transport control ----
+// Click = pause / resume (the current item plays again from its start; nothing is scored).
+// Turn right = next digit or new character, or the next step in a scored drill.
+// Turn left = back one, or hear it again in a scored drill. One spin never crosses more than one step.
+static const uint32_t PLAY_ICON_MS = 800;   // play symbol after a resume
+static const uint32_t LEAD_IN_MS = 500;     // then the character is back on screen, before the sound
+static uint32_t s_pauseAt = 0, s_resumeAt = 0, s_turnAt = 0;
+static bool lessonLarge() { return g_set.bigText && R.step != S_DONE; }
+
+static void lessonPause() {
+  if (s_pause == RUNNING) s_pauseAt = millis();
+  s_pause = PAUSED;
+  playStop();
+  NL.playing = false;
+}
+static void lessonResume() {  // the play symbol has been shown: carry on
+  uint32_t held = millis() - s_pauseAt;
+  s_pause = RUNNING;
+  playHold(LEAD_IN_MS);
+  if (R.step == S_NUMSEND) { if (P.at) P.at = (P.at + held) | 1; else P.pend = true; }
+  else if (R.step != S_NUMLISTEN) {
+    if (E.st == E_RESULT) E.resultAt += held;  // paused on a result: finish showing it
+    else { E.st = E_WAIT; E.ng = 0; E.got[0] = 0; E.pend = true; }
+  }
+}
+static void lessonCross(int step) { s_turnLock = true; lessonStep(step); }
+static void lessonTurn(int turn) {
+  uint32_t ms = millis();
+  bool sameSpin = ms - s_turnAt < 400;
+  s_turnAt = ms;
+  if (s_turnLock && sameSpin) return;
+  s_turnLock = false;
+  if (R.step >= S_CHARS && turn < 0) {  // scored drill: hear it again
+    if (s_pause == RUNNING && E.st == E_WAIT && E.ng == 0) echoPlay();
+    return;
+  }
+  playStop();
+  playHold(400);  // stay quiet while the knob is moving
+  if (R.step >= S_CHARS) { lessonFinishStep(); return lessonCross(R.step + 1); }
+  int d = turn > 0 ? 1 : -1;
+  if (R.step == S_NUMLISTEN) {
+    NL.playing = false;
+    int at = NL.idx / NUM_REPS + d;
+    if (at >= (int)strlen(NUMSEQ)) return lessonCross(S_NUMSEND);
+    NL.idx = (at < 0 ? 0 : at) * NUM_REPS;
+  } else if (R.step == S_NUMSEND) {
+    if (R.idx + d >= 0) R.idx += d;
+    if (!NUM_CHARS[R.idx]) return lessonCross(S_CHARS);
+    lessonItem();
+  } else {  // S_INTRO
+    R.introOk = 0;
+    if (R.introChar + d >= 0) R.introChar += d;
+    if (!sessChars(R.n)[R.introChar]) return lessonCross(S_CHARS);
+    lessonItem();
+  }
+}
+static void lessonServiceLarge(const Input &in) {
+  if (in.click) {
+    if (s_pause == PAUSED) { s_pause = RESUMING; s_resumeAt = millis(); }
+    else lessonPause();
+  }
+  if (in.turn) lessonTurn(in.turn);
+  if (R.step == S_DONE) { s_pause = RUNNING; return; }
+  if (s_pause == PAUSED) { playStop(); return; }
+  if (s_pause == RESUMING) {
+    if (millis() - s_resumeAt < PLAY_ICON_MS) return;
+    lessonResume();
+  }
+  if (R.step == S_NUMSEND && P.pend) {
+    char one[2] = {P.item[0], 0};
+    if (playText(one, g_set.cwpm, g_set.ewpm)) P.pend = false;
+  }
+  lessonService(Input{});  // the knob has been handled; run the lesson as usual
+}
+static void lessonDrawLarge() {
+  char big[9] = {0};
+  if (R.step == S_NUMLISTEN) {
+    if (s_pause == RUNNING) scrRow(0, false, "S%d Listen %d/%d", R.n, NL.idx % NUM_REPS + 1, NUM_REPS);
+    else scrRow(0, false, "S%d Digit %d of %d", R.n, NL.idx / NUM_REPS + 1, (int)strlen(NUMSEQ));
+    scrRow(1, false, "Digit %d of %d", NL.idx / NUM_REPS + 1, (int)strlen(NUMSEQ));
+    big[0] = numDigit();
+  } else if (R.step == S_NUMSEND) {
+    scrRow(0, false, "S0 Send %d/10", R.idx + 1);
+    if (P.at) scrRow(1, false, "Good!");
+    else if (P.err) scrRow(1, true, "Again from 0");
+    else scrRow(1, false, "Sent %d of %d", P.pos, (int)strlen(P.item));
+    big[0] = P.item[0];
+  } else {
+    if (R.step == S_INTRO) scrRow(0, false, "S%d New %d/%d", R.n, R.introChar + 1, (int)strlen(sessChars(R.n)));
+    else scrRow(0, false, "S%d %s %d/%d", R.n, R.n == 0 && R.step == S_CHARS ? "Digits" : STEPNAME[R.step], R.total + 1, STEPN[R.step]);
+    bool reveal = !E.hide || E.tries >= 2 || (E.st == E_RESULT && E.lastOk);
+    char last = E.ng ? E.got[E.ng - 1] : ' ';
+    if (E.st == E_PLAY || E.pend) scrRow(1, false, "Listen");
+    else if (E.st == E_WAIT) scrRow(1, E.tries >= 2, "Your turn");
+    else if (E.lastOk) scrRow(1, false, E.rtMs && E.rtMs < 9999 && E.tries == 0 ? "OK  %lums" : "OK", (unsigned long)E.rtMs);
+    else scrRow(1, true, E.tries < 2 ? "Sent %c - again" : "Sent %c - it is", last == '#' ? '_' : last);
+    // hidden: a question mark, then what has been sent correctly so far
+    strncpy(big, reveal ? E.item : (E.st == E_WAIT && E.ng) ? E.got : "?", 8);
+  }
+  if (s_pause == PAUSED) { scrRow(1, true, "Paused"); scrCanvasPause(); }
+  else if (s_pause == RESUMING) { scrRow(1, false, "Resuming"); scrCanvasPlay(); }
+  else scrCanvasText(big, R.step > S_INTRO && E.item[1] ? 3 : 0);  // groups: same size from the first letter
+}
 static void lessonDraw() {
+  if (lessonLarge()) return lessonDrawLarge();
   if (R.step == S_DONE) {
     bool m = g_prog.mastered[R.n];
     scrRow(0, false, "Session %d done", R.n);
@@ -698,7 +817,8 @@ void appOnChar(char c) {
     case M_KEYER: keyerChar(c == '#' ? '_' : c); break;  // '_' = not a Morse character
     case M_CALL: callChar(c); break;
     case M_WARM: repChar(c); break;
-    case M_LESSON: if (R.step == S_NUMSEND) repChar(c); else echoChar(c); break;
+    case M_LESSON: if (s_pause != RUNNING) break;  // paused: the keyer still sounds, nothing is graded
+                   if (R.step == S_NUMSEND) repChar(c); else echoChar(c); break;
     case M_ECHO: case M_SPRINT: echoChar(c); break;
     default: break;
   }
@@ -708,6 +828,7 @@ void appService(const Input &in) {
   if (in.hold) {  // back one level
     playStop();
     E.st = E_IDLE;
+    s_pause = RUNNING; s_holdMs = 0;
     switch (s_mode) {
       case M_CALL: callSave(); s_mode = M_SETTINGS; break;
       case M_LESSON: s_mode = M_PICK; break;
@@ -760,7 +881,7 @@ void appService(const Input &in) {
       if (in.turn) s_pick = wrapi(s_pick + in.turn, 9);
       if (in.click) { lessonStart(s_pick); s_mode = M_LESSON; }
       break;
-    case M_LESSON: lessonService(in); break;
+    case M_LESSON: if (lessonLarge()) lessonServiceLarge(in); else lessonService(in); break;
     case M_ECHO: freeService(in); break;
     case M_WARMPICK:
       if (in.turn) s_wLevel = wrapi(s_wLevel + in.turn, WARM_FULL + 1);
@@ -777,6 +898,7 @@ void appService(const Input &in) {
 
 void appDraw() {
   char b[24];
+  scrCanvasOff();
   scrBigOff();  // each screen turns on the double-size bands it uses
   switch (s_mode) {
     case M_MENU:

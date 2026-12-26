@@ -4,6 +4,7 @@
 #include "ui.h"
 #include "app.h"
 #include "morse.h"
+#include "bigfont.h"
 #include <Wire.h>
 #include <U8x8lib.h>
 #include <stdarg.h>
@@ -37,6 +38,52 @@ void scrBigBand(int b, const char *s, bool centre) {
 void scrBig(const char *s) { scrBigBand(1, s, true); }
 void scrBigOff() { for (int b = 0; b < 4; b++) bigOn[b] = false; }
 
+// ---------- canvas: rows 2-7 as a 128x48 picture (one huge character, or a pause / play symbol) ----------
+static uint8_t cvWant[6][128], cvHave[6][128];
+static bool cvValid[6][16];
+static bool cvOn = false, cvWasOn = false;
+void scrCanvasOff() { cvOn = false; }
+static void cvBlit(const uint8_t *g, int w, int pages, int x, int y) {  // y = 0..47, any pixel row
+  int p0 = y / 8, sh = y % 8;
+  for (int p = 0; p < pages; p++)
+    for (int i = 0; i < w; i++) {
+      int cx = x + i; if (cx < 0 || cx > 127) continue;
+      uint16_t v = (uint16_t)g[p * w + i] << sh;
+      if (p0 + p < 6) cvWant[p0 + p][cx] |= v & 0xFF;
+      if (p0 + p + 1 < 6) cvWant[p0 + p + 1][cx] |= v >> 8;
+    }
+}
+void scrCanvasText(const char *s, int minLen) {  // as large as fits: 1-2 characters 48 px high, up to 5 = 40, up to 8 = 32
+  cvOn = true;
+  memset(cvWant, 0, sizeof cvWant);
+  int n = strlen(s); if (n > 8) n = 8;
+  int z = n > minLen ? n : minLen;  // the length the size is chosen for
+  int w = z <= 2 ? 48 : z <= 5 ? 24 : 16, h = z <= 2 ? 48 : z <= 5 ? 40 : 32;
+  for (int i = 0; i < n; i++) {
+    const char *p = strchr(BF_CHARS, s[i]);
+    if (!s[i] || !p) continue;
+    int k = p - BF_CHARS;
+    cvBlit(z <= 2 ? BF_48[k] : z <= 5 ? BF_24[k] : BF_16[k], w, h / 8, (128 - n * w) / 2 + i * w, (48 - h) / 2);
+  }
+}
+void scrCanvasPause() {  // two bars, 40 px high
+  cvOn = true;
+  memset(cvWant, 0, sizeof cvWant);
+  for (int x = 44; x < 84; x++) {
+    if (x >= 58 && x < 70) continue;
+    cvWant[0][x] = 0xF0; cvWant[5][x] = 0x0F;
+    for (int p = 1; p < 5; p++) cvWant[p][x] = 0xFF;
+  }
+}
+void scrCanvasPlay() {  // triangle pointing right
+  cvOn = true;
+  memset(cvWant, 0, sizeof cvWant);
+  for (int x = 0; x < 36; x++) {
+    int half = 20 - x * 20 / 36;
+    for (int y = 24 - half; y < 24 + half; y++) cvWant[y / 8][48 + x] |= 1 << (y % 8);
+  }
+}
+
 static void oledProbe() {
   Wire.beginTransmission(0x3C);
   if (Wire.endTransmission() != 0) return;
@@ -50,11 +97,17 @@ static void oledProbe() {
   memset(haveInv, 0, sizeof haveInv);
   memset(bigHave, ' ', sizeof bigHave);
   memset(bigWasOn, 0, sizeof bigWasOn);
+  memset(cvValid, 0, sizeof cvValid);
 }
 
 static int s_cr = 0, s_cc = 0;
 static void drawOne() {
   if (!s_oledOk) return;
+  if (cvOn != cvWasOn) {  // canvas on / off: redraw rows 2-7
+    cvWasOn = cvOn;
+    memset(cvValid, 0, sizeof cvValid);
+    for (int r = 2; r < 8; r++) memset(have[r], 1, 16);
+  }
   for (int b = 0; b < 4; b++)
     if (bigOn[b] != bigWasOn[b]) {  // switching a band between big and normal: redraw it all
       bigWasOn[b] = bigOn[b];
@@ -72,10 +125,19 @@ static void drawOne() {
           bigHave[b][i] = bigWant[b][i];
           return;
         }
+  if (cvOn)
+    for (int c = 0; c < 16; c++)
+      for (int p = 0; p < 6; p++)
+        if (!cvValid[p][c] || memcmp(&cvWant[p][c * 8], &cvHave[p][c * 8], 8)) {
+          oled.drawTile(c, p + 2, 1, &cvWant[p][c * 8]);
+          memcpy(&cvHave[p][c * 8], &cvWant[p][c * 8], 8);
+          cvValid[p][c] = true;
+          return;
+        }
   for (int n = 0; n < 128; n++) {
     int r = s_cr, c = s_cc;
     if (++s_cc == 16) { s_cc = 0; s_cr = (s_cr + 1) & 7; }
-    if (bigOn[r / 2]) continue;
+    if (bigOn[r / 2] || (cvOn && r >= 2)) continue;
     if (want[r][c] != have[r][c]) {
       char s[2] = {want[r][c], 0};
       oled.setInverseFont(wantInv[r] ? 1 : 0);

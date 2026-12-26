@@ -11,6 +11,12 @@ void scrBig(const char *s);          // rows 2-3, up to 8 double-size characters
 void scrBigBand(int band, const char *s, bool centre);  // band 0-3 = rows 0-1 .. 6-7
 void scrBigOff();                    // all bands back to normal rows
 
+// canvas: rows 2-7 (the blue area) as one picture; rows 0-1 stay text
+void scrCanvasText(const char *s, int minLen = 0);  // up to 8 characters, as large as fits (one = 48 px high)
+void scrCanvasPause();
+void scrCanvasPlay();
+void scrCanvasOff();
+
 // decoder / paddle state
 bool uiPadDit();
 bool uiPadDah();
